@@ -39,7 +39,56 @@ v1.14.0 released 2026-09-18.
 - Before an agent drives it, run `canvas agent guard --host claude-code --write`: it installs a PreToolUse hook that hard-blocks irreversible commands and asks before writes.
 - It cannot use route 3 above.
 
-## Student records
+## Student records: never pull them
 
-Anything pulled from Canvas that names or identifies a student --- rosters, submissions, grades --- is a FERPA education record.
-Keep it out of every repository, this one included.
+Anything in Canvas that names or identifies a student is a FERPA education record.
+Do not pull it at all --- the rule forbids reading it, not only committing it.
+Work only with course content: pages, modules, assignments, announcements, files, and calendar events.
+
+Endpoints that return student records, and so are off limits:
+
+- people: `/courses/:id/users`, `/accounts/:id/logins`, `/courses/:id/enrollments`, `/sections/:id/enrollments`,
+  `/courses/:id/recent_students`, group and collaboration members, appointment-group participants;
+- work and grades: anything under `.../submissions` (assignments, quizzes, polls),
+  `/courses/:id/gradebook_history`, custom gradebook columns, quiz reports and statistics,
+  peer-review assignments, outcome results, live-assessment results;
+- activity: `/courses/:id/analytics/...`, page-view history, audit logs, `/conversations`,
+  communication messages;
+- discussion entries and replies, which are student-authored;
+- assignment overrides and extensions, which can name the students they apply to.
+
+`include[]` parameters can fold student data into an otherwise-safe response ---
+for example, `include[]=students` on a section returns its roster.
+What an `include[]` value adds differs by endpoint, so read the endpoint's documentation before using one.
+In `canvas-cli` the same hazard is a flag on an otherwise-safe command.
+Never pass a flag that adds student data (`--include students`, `--include enrollments`)
+or that scopes a request to one student (`--student-id`, `--student-ids`, `--user-id`),
+as in `canvas sections list --include students` or `canvas modules list --student-id <id>`.
+The same goes for `include[]`, `student_id`, and `user_id` parameters in a raw API call.
+
+In `canvas-cli` 1.14.0, the commands that read student records are:
+
+- whole command groups: `users`, `enrollments`, `submissions`, `grades`, `analytics`,
+  `account-analytics`, `account-reports`, `audit`, `history`, `conversations`, `comm-messages`,
+  `comm-channels`, `observees`, `temporary-enrollment-pairings`, `eportfolios`, `course-extensions`,
+  `peer-reviews`, `overrides`, `account-logins`;
+- subcommands: `quizzes submissions`, `quizzes reports`, `quizzes statistics`, `quizzes extensions`,
+  `discussions entries`, `discussions entry-list`, `discussions replies`, `discussions view`,
+  `groups members`, `groups memberships`, `groups users`, `groups activity-stream`,
+  `polls submissions`, `outcomes results`, `collaborations members`, `quizzes assignment-overrides`,
+  `live-assessments results`, `appointment-groups users`, `groups assignment-override`;
+- `canvas mcp`, whose server mode exposes all of the above as tools.
+
+This list reflects 1.14.0; re-check it against `canvas --help` after an upgrade.
+
+`canvas agent guard` gates writes, not reads, so it does not enforce this.
+A course repo can back the rule with a Claude Code `permissions.deny` entry per command, such as `Bash(canvas submissions:*)`;
+[Morrison-Lab/mlg#28](https://github.com/Morrison-Lab/mlg/pull/28) adds a worked example, a `.claude/settings.json` with exactly the list above.
+That is a backstop only.
+Denying `canvas mcp` stops starting the server from Bash,
+but not a server already registered with an MCP host (`canvas mcp claude enable`), whose tools are called directly;
+do not register it for a course.
+Each entry matches a command only when it starts with that literal prefix,
+so a global flag placed before the subcommand (`canvas --output json users list`) is not caught,
+nor is a student-data or student-scoping flag on a command the list does not name,
+and neither is the browser-session route, `canvas api`, or another agent.
