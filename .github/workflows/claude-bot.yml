@@ -78,9 +78,10 @@ jobs:
       issues: write
       id-token: write
       actions: write
-    uses: Morrison-Lab/gha/.github/workflows/claude.yml@v2
+    uses: Morrison-Lab/gha/.github/workflows/claude.yml@v3
     secrets: inherit
     with:
+      runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
       setup-r: false
       install-quarto: false
       eager-pr: true

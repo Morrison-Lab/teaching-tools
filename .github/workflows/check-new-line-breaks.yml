@@ -15,6 +15,7 @@ jobs:
   check:
     permissions:
       contents: read
-    uses: Morrison-Lab/gha/.github/workflows/check-new-line-breaks.yml@v2
+    uses: Morrison-Lab/gha/.github/workflows/check-new-line-breaks.yml@v3
     with:
+      runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
       fail: false

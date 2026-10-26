@@ -53,9 +53,10 @@ jobs:
       # belongs in a major-tag bump, never a v2 slide. Granting it now costs
       # nothing and means the v3 bump needs no caller change.
       checks: read
-    uses: Morrison-Lab/gha/.github/workflows/claude-code-review.yml@v2
+    uses: Morrison-Lab/gha/.github/workflows/claude-code-review.yml@v3
     secrets: inherit
     with:
+      runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
       pr-number: ${{ github.event.pull_request.number || inputs.pr_number }}
       # The SERG lab manual is R/tidyverse/Quarto guidance; this is a docs
       # and workflow repository, the case the callee says to opt out for.
