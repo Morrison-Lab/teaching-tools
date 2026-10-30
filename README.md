@@ -10,7 +10,13 @@ for example, `Morrison-Lab/mlg`'s `CANVAS.md`.
 
 1. **Personal access token** (Canvas: Account -> Settings -> Approved Integrations -> New Access Token; shown once).
    Works with any client.
-   Some institutions disable user-generated tokens, in which case the button is absent.
+   Some institutions disable user-generated tokens, in which case the **New Access Token** button is absent or greyed out,
+   and only a Canvas admin can issue one.
+
+   To rotate a token, generate a new one, store it, then revoke the old one with the trash icon on its row.
+   On at least one university Canvas instance (2026-10-29), a token's **details** dialog had no **Regenerate Token** button;
+   it showed only the current token's first characters and a "Copy this token down now" note, and issued no new token.
+   So confirm a rotation by checking that the old token now gets HTTP 401 from `/api/v1/users/self`.
 2. **OAuth via an admin-issued developer key.**
    Needs a Canvas admin to create the key (redirect URI `http://localhost:8080/callback` for `canvas-cli`), after which no personal token is needed.
 3. **The instructor's logged-in browser session**, when neither of the above is available.
