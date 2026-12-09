@@ -23,6 +23,10 @@ anything that is published in Canvas. Publishing a module through the API
 publishes every item in it, so the script never publishes a module.
 The home page has to be published to be the front page, so it is.
 
+Order: pages come before course settings (default_view: wiki needs the front
+page to exist), and a group's rules are set last, as a "late" step, because
+Canvas refuses a drop rule on a group with fewer assignments than it drops.
+
 Without --apply it is a dry run that prints what it would do and writes nothing.
 
 Usage:
@@ -299,6 +303,17 @@ def plan_pages(plan, course, config, state):
         plan.add("extra", f"page {title}")
 
 
+def defer_rules(state, course, ids, name, rules):
+    """Queue a group's rules to be set after every assignment is in place.
+
+    Canvas refuses a drop rule on a group with fewer assignments than it drops.
+    """
+    def set_rules(name=name, rules=rules):
+        course.get_assignment_group(ids[name]).edit(rules=rules)
+    state.setdefault("late_steps", []).append(
+        (f"group {name} rules", {"rules": rules}, set_rules))
+
+
 def plan_groups(plan, course, config, state):
     existing = {g.name: g for g in course.get_assignment_groups()}
     ids = state.setdefault("group_ids", {n: g.id for n, g in existing.items()})
@@ -309,9 +324,13 @@ def plan_groups(plan, course, config, state):
             want["rules"] = group["rules"]
         old = existing.get(name)
         if old is None:
-            def create(name=name, want=want):
-                ids[name] = course.create_assignment_group(name=name, **want).id
-            plan.add("create", f"group {name}", want, create)
+            now = {k: v for k, v in want.items() if k != "rules"}
+
+            def create(name=name, now=now):
+                ids[name] = course.create_assignment_group(name=name, **now).id
+            plan.add("create", f"group {name}", now, create)
+            if "rules" in want:
+                defer_rules(state, course, ids, name, want["rules"])
             continue
         changed = {}
         for field, value in want.items():
@@ -321,6 +340,8 @@ def plan_groups(plan, course, config, state):
                 value = {k: v for k, v in value.items() if v not in (None, [], 0)}
             if not same(field, value, have):
                 changed[field] = value
+        if "rules" in changed:
+            defer_rules(state, course, ids, name, changed.pop("rules"))
         if changed:
             plan.add("update", f"group {name}", changed,
                      lambda o=old, c=changed: o.edit(**c))
@@ -458,11 +479,14 @@ def plan_item(plan, module_name, holder, old, item, position, urls_elsewhere, st
 
 def plan_course(course, config):
     plan, state = Plan(), {}
-    plan_settings(plan, course, config.get("settings"))
+    # Pages first: default_view "wiki" needs the front page to exist already.
     plan_pages(plan, course, config, state)
+    plan_settings(plan, course, config.get("settings"))
     plan_groups(plan, course, config, state)
     plan_assignments(plan, course, config, state)
     plan_modules(plan, course, config, state)
+    for label, fields, action in state.get("late_steps", []):
+        plan.add("late", label, fields, action)
     return plan
 
 

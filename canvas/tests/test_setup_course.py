@@ -42,6 +42,28 @@ class FakeModule(Obj):
         return item
 
 
+class FakeGroup(Obj):
+    """An assignment group that refuses drop rules as Canvas does."""
+
+    def edit(self, **kwargs):
+        check_drop_rules(self.course, self.id, kwargs.get("rules"))
+        super().edit(**kwargs)
+        if "rules" in kwargs:
+            self.rules = kwargs["rules"]
+
+
+def check_drop_rules(course, group_id, rules):
+    """Canvas: "Drop rules cannot be higher than the number of assignments".
+
+    group_id None means a group being created, which holds no assignments.
+    """
+    count = 0 if group_id is None else sum(
+        1 for a in course.assignments if a.__dict__.get("assignment_group_id") == group_id)
+    for key in ("drop_lowest", "drop_highest"):
+        if (rules or {}).get(key, 0) > count:
+            raise ValueError("Drop rules cannot be higher than the number of assignments")
+
+
 class FakeCourse(Obj):
     def __init__(self, **kwargs):
         defaults = dict(id=1, name="Test", default_view="modules",
@@ -50,7 +72,14 @@ class FakeCourse(Obj):
         super().__init__(**{**defaults, **kwargs})
 
     def update(self, course):
+        # Canvas: "A Front Page is required" for the wiki home view.
+        if course.get("default_view") == "wiki" and \
+                not any(getattr(p, "front_page", False) for p in self.pages):
+            raise ValueError("A Front Page is required")
         self.updates.append(course)
+
+    def get_assignment_group(self, group_id):
+        return next(g for g in self.groups if g.id == group_id)
 
     def get_pages(self):
         return self.pages
@@ -65,7 +94,8 @@ class FakeCourse(Obj):
         return self.groups
 
     def create_assignment_group(self, name, **kwargs):
-        group = Obj(id=100 + len(self.groups), name=name, **kwargs)
+        check_drop_rules(self, None, kwargs.get("rules"))   # a new group is empty
+        group = FakeGroup(id=100 + len(self.groups), name=name, course=self, **kwargs)
         self.groups.append(group)
         return group
 
@@ -175,6 +205,29 @@ class SetupTest(unittest.TestCase):
         plan = sc.plan_course(course, config)
         kinds = {k for k, *_ in plan.steps}
         self.assertEqual(kinds - {"extra"}, set(), plan.steps)
+
+    def test_front_page_before_wiki_view(self):
+        config = self.configs()[1]
+        config["settings"] = {**config["settings"], "default_view": "wiki"}
+        course = FakeCourse()
+        run(course, config)   # the fake refuses wiki before a front page exists
+        self.assertEqual(course.updates[0]["default_view"], "wiki")
+
+    def test_new_group_created_without_rules_then_given_them_last(self):
+        course = FakeCourse()
+        plan = run(course, self.configs()[1])
+        steps = [(k, label, fields) for k, label, fields, _ in plan.steps]
+        self.assertIn(("create", "group Exams", {"group_weight": 60, "position": 2}), steps)
+        self.assertEqual(steps[-1], ("late", "group Exams rules", {"rules": {"drop_lowest": 1}}))
+
+    def test_rules_on_existing_empty_group_wait_for_assignments(self):
+        exams = FakeGroup(id=7, name="Exams", group_weight=60, position=2, rules={})
+        course = FakeCourse(groups=[exams])
+        exams.course = course
+        plan = run(course, self.configs()[1])   # the fake refuses rules on an empty group
+        self.assertEqual(exams.rules, {"drop_lowest": 1})
+        late = [(label, fields) for k, label, fields, _ in plan.steps if k == "late"]
+        self.assertEqual(late, [("group Exams rules", {"rules": {"drop_lowest": 1}})])
 
     def test_never_unpublishes(self):
         course = FakeCourse(assignments=[Obj(id=5, name="Lab 1", published=True,
