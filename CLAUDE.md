@@ -5,7 +5,8 @@ In particular, never run `studentwork.py`: it downloads student submissions (FER
 
 Test the assignment sync with `python3 canvas/tests/test_sync_assignments.py`,
 the module file upload with `python3 canvas/tests/test_upload_module_files.py`,
-and the calendar sync with `python3 canvas/tests/test_sync_calendar.py`.
+the calendar sync with `python3 canvas/tests/test_sync_calendar.py`,
+and the course setup with `python3 canvas/tests/test_setup_course.py`.
 
 ## Answer keys go up as a PDF and an HTML file
 
@@ -18,7 +19,7 @@ and `upload_module_files.py` refuses a PDF whose path mentions "solution" unless
 
 ## CI
 
-`tests.yml` runs the assignment sync and calendar sync self-tests.
+`tests.yml` runs the assignment sync, calendar sync and course setup self-tests.
 The rest are thin callers of reusable workflows in
 [`Morrison-Lab/gha`](https://github.com/Morrison-Lab/gha), pinned at `@v2`, copied from
 `Morrison-Lab/canvas`: `claude-review.yml` (automated PR review), `claude-bot.yml`
