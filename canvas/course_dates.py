@@ -10,7 +10,9 @@ keyed list as a YAML file:
 A config file names that list with `dates_from:` (a path, relative to the
 config file, or an https URL), and any string in it may then say
 `{{date.midterm-1}}`, which becomes `2027-01-29`, or `{{date.homework-1-due + 2 days}}`,
-two days later (`- N days` for earlier; the spaces are required, since keys hold hyphens). A time is written after it:
+two days later (`- N days` for earlier; the spaces are required, since keys hold hyphens).
+For text, `{{date.final-13746 | long}}` gives "Tuesday, March 16"
+and `| short` gives "Tuesday, Mar 16". A time is written after it:
 `"{{date.midterm-1}}T11:50"`.
 An unknown key stops the run, so a renamed or removed calendar entry
 cannot leave a stale date in Canvas.
@@ -25,7 +27,9 @@ from pathlib import Path
 
 import yaml
 
-DATE = re.compile(r"\{\{\s*date\.([A-Za-z0-9_-]+)(?:\s+([+-])\s*(\d+)\s+days?)?\s*\}\}")
+DATE = re.compile(
+    r"\{\{\s*date\.([A-Za-z0-9_-]+)(?:\s+([+-])\s*(\d+)\s+days?)?(?:\s*\|\s*(long|short))?\s*\}\}"
+)
 
 
 def load_dates(source, base):
@@ -54,12 +58,16 @@ def fill_dates(value, dates):
     """Replace {{date.KEY}} and {{date.KEY + N days}} in every string of a nested structure."""
     if isinstance(value, str):
         def one(match):
-            key, sign, days = match.groups()
+            key, sign, days, style = match.groups()
             if key not in dates:
                 raise ValueError(f"no calendar date named {key!r}")
             day = dates[key]
             if sign:
                 day += dt.timedelta(days=int(days) * (1 if sign == "+" else -1))
+            if style == "long":
+                return f"{day:%A}, {day:%B} {day.day}"
+            if style == "short":
+                return f"{day:%A}, {day:%b} {day.day}"
             return day.isoformat()
         filled = DATE.sub(one, value)
         if "{{" in filled and re.search(r"\{\{\s*date\.", filled):

@@ -33,6 +33,10 @@ class FillTest(unittest.TestCase):
         self.assertEqual(cd.fill_dates("{{date.homework-1-due + 2 days}}", DATES), "2027-01-17")
         self.assertEqual(cd.fill_dates("{{ date.homework-1-due - 7 days }}", DATES), "2027-01-08")
 
+    def test_text_styles(self):
+        self.assertEqual(cd.fill_dates("{{date.midterm-1 | long}}", DATES), "Friday, January 29")
+        self.assertEqual(cd.fill_dates("{{date.midterm-1 + 3 days | short}}", DATES), "Monday, Feb 1")
+
     def test_nested_and_untouched(self):
         value = {"a": ["{{date.midterm-1}}", 3], "b": "{{section}}"}
         self.assertEqual(cd.fill_dates(value, DATES), {"a": ["2027-01-29", 3], "b": "{{section}}"})
