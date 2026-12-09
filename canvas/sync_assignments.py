@@ -53,6 +53,9 @@ Config file (paths are relative to the config file):
 
     url: https://wwu.instructure.com
     course_id: 1906010
+    timezone: America/Los_Angeles   # optional; for times written without an offset
+    dates_from: https://example.org/dates.yml   # optional: keyed calendar dates
+                                    # (course_dates.py), used as {{date.KEY}}
     files:
       - Homework/2026-fall-morrison/hw*.qmd
     attachments_folder: Homework    # Canvas Files folder for attachments
@@ -70,8 +73,9 @@ Front matter of each file:
     title: "Homework 1"
     canvas:
       name: "Homework 1"            # optional; defaults to `title`
-      due_at: 2026-10-14T23:59:00-07:00   # must carry a UTC offset
+      due_at: 2026-10-14T23:59:00-07:00   # a UTC offset, or the config's timezone
       lock_at: 2026-10-15T23:59:00-07:00  # optional; submissions close
+      unlock_at: "{{date.homework-1-release}}T17:00"   # optional; a calendar date
       points_possible: 34
       published: false
       description: "<p>...</p>"     # optional; HTML
@@ -95,8 +99,12 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from course_dates import fill_dates, load_dates  # noqa: E402
 
 # Fields the script manages, and how to compare them with what Canvas returns.
 MANAGED = [
@@ -124,8 +132,12 @@ def read_front_matter(path):
     return yaml.safe_load(text[3:end]) or {}
 
 
-def parse_time(value):
-    """Return an aware datetime, or None. Refuse a time with no UTC offset."""
+def parse_time(value, tz=None):
+    """Return an aware datetime, or None.
+
+    A time with no UTC offset is read in `tz` (the config's `timezone`),
+    and refused when the config sets none.
+    """
     if value is None:
         return None
     if isinstance(value, dt.datetime):
@@ -133,7 +145,9 @@ def parse_time(value):
     else:
         when = dt.datetime.fromisoformat(str(value).replace("Z", "+00:00"))
     if when.tzinfo is None:
-        raise ValueError(f"time {value!r} has no UTC offset")
+        if tz is None:
+            raise ValueError(f"time {value!r} has no UTC offset and the config sets no timezone")
+        when = when.replace(tzinfo=tz)
     return when.astimezone(dt.timezone.utc)
 
 
@@ -141,6 +155,8 @@ def wanted_assignments(config_path):
     config = yaml.safe_load(Path(config_path).read_text(encoding="utf-8"))
     base = Path(config_path).resolve().parent
     defaults = config.get("defaults", {})
+    dates = load_dates(config.get("dates_from"), base)
+    tz = ZoneInfo(config["timezone"]) if config.get("timezone") else None
     wanted = []
     for pattern in config["files"]:
         for path in sorted(glob.glob(str(base / pattern))):
@@ -148,13 +164,14 @@ def wanted_assignments(config_path):
             spec = meta.get("canvas")
             if not spec:
                 continue
+            spec = fill_dates(spec, dates)
             item = {**defaults, **spec}
             item.setdefault("name", meta.get("title"))
             if not item.get("name"):
                 raise ValueError(f"{path}: no canvas.name and no title")
             for field in TIMES:
                 if field in item:
-                    item[field] = parse_time(item[field])
+                    item[field] = parse_time(item[field], tz)
             item["_source"] = os.path.relpath(path, base)
             stem = Path(path).stem
             item["attachments"] = [
@@ -172,7 +189,7 @@ def wanted_assignments(config_path):
             wanted.append(item)
             if spec.get("self_grade"):
                 item["_has_self_grade"] = True
-                sg = self_grade_item(item, spec["self_grade"], defaults, base, stem)
+                sg = self_grade_item(item, spec["self_grade"], defaults, base, stem, tz)
                 # The key goes in its own hidden folder, as upload_solutions would
                 # put it: a key is named like its homework PDF (hw4.pdf), and in one
                 # folder the key would overwrite it and both links would open the key.
@@ -203,7 +220,7 @@ def check_attachment_names(wanted):
                 )
 
 
-def self_grade_item(homework, spec, defaults, base, stem):
+def self_grade_item(homework, spec, defaults, base, stem, tz=None):
     """The self-grade assignment for `homework`, which opens when the homework locks.
 
     The self-grade tells students to grade against the posted solutions, so it must
@@ -223,7 +240,7 @@ def self_grade_item(homework, spec, defaults, base, stem):
     item.update(spec)
     for field in TIMES:
         if field in item:
-            item[field] = parse_time(item[field])
+            item[field] = parse_time(item[field], tz)
     item.update(
         published=True,
         unlock_at=homework["lock_at"],
