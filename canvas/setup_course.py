@@ -79,14 +79,17 @@ File:
 An ExternalUrl item whose URL another module already links is reported and
 not added again, so an item placed by hand or by another script is not doubled.
 Items open in a new tab (`new_tab: true`) unless the file says otherwise.
+An item's position is set only when it is created, so reordering the items of
+an existing module in the file does not move them in Canvas.
 
 Token: the CANVAS_TOKEN environment variable if set, otherwise the macOS
 keychain item named by --keychain-service (default `canvas-token`), read as
 sync_assignments.py reads it. The token is never printed.
 
 Student records: this script calls only the course, page, assignment-group,
-assignment and module endpoints, never with an include[], student_id or
-user_id parameter, so it reads no roster, submission or grade. Keep it that
+assignment and module endpoints, with no student_id or user_id parameter and
+no include[] value but `syllabus_body` (course content) on the course itself,
+so it reads no roster, submission or grade. Keep it that
 way: those are FERPA education records, and must not be pulled at all.
 """
 
@@ -251,10 +254,8 @@ class Plan:
 
 SETTINGS_FIELDS = ("default_view", "apply_assignment_group_weights", "syllabus_body",
                    "hide_final_grades", "grading_standard_id")
-GROUP_FIELDS = ("group_weight", "rules", "position")
 ASSIGNMENT_FIELDS = ("points_possible", "due_at", "lock_at", "unlock_at", "submission_types",
-                     "allowed_extensions", "grading_type", "description", "assignment_group_id",
-                     "omit_from_final_grade")
+                     "allowed_extensions", "grading_type", "description", "omit_from_final_grade")
 
 
 def plan_settings(plan, course, settings):
@@ -278,6 +279,9 @@ def plan_pages(plan, course, config, state):
     for page in wanted:
         title = page["title"]
         old = pages.get(title)
+        if old is not None:
+            # The page list omits bodies; fetch this one so an unchanged body compares equal.
+            old = course.get_page(old.url)
         fields = {"title": title, "body": page.get("body", "")}
         if page.get("front_page"):
             fields["front_page"] = True
@@ -511,7 +515,8 @@ def main(argv=None):
 
     canvas = Canvas(config["url"], get_token(args.keychain_service))
     for course_id, course_config in courses:
-        course = canvas.get_course(course_id)
+        # syllabus_body is course content, not student data; Canvas omits it unless asked.
+        course = canvas.get_course(course_id, include=["syllabus_body"])
         print(f"\nCourse: {course.name} ({course.id})")
         plan = plan_course(course, course_config)
         plan.report()

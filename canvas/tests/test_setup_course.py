@@ -82,7 +82,11 @@ class FakeCourse(Obj):
         return next(g for g in self.groups if g.id == group_id)
 
     def get_pages(self):
-        return self.pages
+        # Canvas lists pages without their bodies.
+        return [Obj(**{k: v for k, v in p.__dict__.items() if k != "body"}) for p in self.pages]
+
+    def get_page(self, url):
+        return next(p for p in self.pages if p.url == url)
 
     def create_page(self, wiki_page):
         page = Obj(url=wiki_page["title"].lower().replace(" ", "-"), **wiki_page)
