@@ -43,6 +43,14 @@ Events file:
           except: [2026-11-11]       # dates with no event
         # `key` becomes class-2026-09-23, class-2026-09-25, ...
 
+Several course sections can share one file: give `course_ids: [1931969, 1931971]`
+in place of `course_id`, and each course gets the same events.
+
+Dates can come from the course calendar by key, as in setup_course.py: name the
+keyed list with `dates_from:` (a path relative to this file, or an https URL;
+see course_dates.py) and write `date: "{{date.add-deadline}}"`. An unknown key
+stops the run.
+
 Token: the CANVAS_TOKEN environment variable if set, otherwise the macOS
 keychain item named by --keychain-service (default `canvas-token`). The
 token is never printed.
@@ -63,6 +71,9 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from course_dates import fill_dates, load_dates  # noqa: E402
 
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 MARKER = re.compile(r"Synced event: ([A-Za-z0-9._-]+)")
@@ -97,6 +108,8 @@ def expand(event):
 
 def wanted_events(path):
     config = yaml.safe_load(Path(path).read_text())
+    dates = load_dates(config.get("dates_from"), Path(path).resolve().parent)
+    config["events"] = fill_dates(config["events"], dates)
     tz = ZoneInfo(config.get("timezone", "America/Los_Angeles"))
     wanted = {}
     for event in config["events"]:
@@ -238,14 +251,26 @@ def main(argv=None):
 
     config, wanted = wanted_events(args.events)
     canvas = Canvas(config["url"], get_token(args.keychain_service))
-    events = existing_events(canvas, config["course_id"], wanted)
-    steps = plan(wanted, events, args.allow_delete)
-    report(steps, len(wanted))
+    for course_id in course_ids(config):
+        print(f"Course {course_id}:")
+        events = existing_events(canvas, course_id, wanted)
+        steps = plan(wanted, events, args.allow_delete)
+        report(steps, len(wanted))
+        if args.apply:
+            apply(canvas, course_id, steps, events)
+            print("Applied.\n")
     if not args.apply:
         print("\nDry run; nothing written. Add --apply to write.")
-        return
-    apply(canvas, config["course_id"], steps, events)
-    print("\nApplied.")
+
+
+def course_ids(config):
+    """The courses an events file covers: `course_id`, or the list `course_ids`."""
+    if ("course_id" in config) == ("course_ids" in config):
+        sys.exit("Give exactly one of course_id and course_ids.")
+    ids = config["course_ids"] if "course_ids" in config else [config["course_id"]]
+    if not ids:
+        sys.exit("course_ids is empty.")
+    return ids
 
 
 if __name__ == "__main__":
