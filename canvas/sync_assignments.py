@@ -154,8 +154,8 @@ def parse_time(value, tz=None):
 def wanted_assignments(config_path):
     config = yaml.safe_load(Path(config_path).read_text(encoding="utf-8"))
     base = Path(config_path).resolve().parent
-    defaults = config.get("defaults", {})
     dates = load_dates(config.get("dates_from"), base)
+    defaults = fill_dates(config.get("defaults", {}), dates)
     tz = ZoneInfo(config["timezone"]) if config.get("timezone") else None
     wanted = []
     for pattern in config["files"]:
