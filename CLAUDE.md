@@ -6,7 +6,8 @@ In particular, never run `studentwork.py`: it downloads student submissions (FER
 Test the assignment sync with `python3 canvas/tests/test_sync_assignments.py`,
 the module file upload with `python3 canvas/tests/test_upload_module_files.py`,
 the calendar sync with `python3 canvas/tests/test_sync_calendar.py`,
-and the course setup with `python3 canvas/tests/test_setup_course.py`.
+the course setup with `python3 canvas/tests/test_setup_course.py`,
+and the keyed calendar dates both of those read (`canvas/course_dates.py`) with `python3 canvas/tests/test_course_dates.py`.
 
 ## Answer keys go up as a PDF and an HTML file
 

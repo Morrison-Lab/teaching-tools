@@ -33,11 +33,14 @@ Usage:
     uv run setup_course.py path/to/canvas-setup.yml            # dry run, every course
     uv run setup_course.py path/to/canvas-setup.yml --apply    # writes to Canvas
     uv run setup_course.py path/to/canvas-setup.yml --course 1931969
+    uv run setup_course.py path/to/canvas-setup.yml --check    # no Canvas call: does the file resolve?
 
 File:
 
     url: https://wwu.instructure.com
     timezone: America/Los_Angeles      # for times written without an offset
+    dates_from: https://example.org/dates.yml   # optional: keyed dates (course_dates.py),
+                                       # used anywhere as "{{date.midterm-1}}T11:50"
     courses:                           # one entry per Canvas course
       - id: 1931969
         vars: {section: "13746", final_date: 2027-03-16}
@@ -103,6 +106,7 @@ from zoneinfo import ZoneInfo
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from course_dates import fill_dates, load_dates  # noqa: E402
 from sync_assignments import get_token  # noqa: E402
 
 VAR = re.compile(r"\{\{\s*([A-Za-z0-9_]+)\s*\}\}")
@@ -142,12 +146,18 @@ def as_time(value, tz):
     return moment
 
 
-def course_configs(config):
-    """Yield (course id, that course's config with its vars filled in)."""
+def course_configs(config, dates=None):
+    """Yield (course id, that course's config with its vars filled in).
+
+    `dates` are the keyed calendar dates (course_dates.load_dates); a
+    {{date.KEY}} in the file or in a course's vars is filled in first.
+    """
+    dates = dates or {}
     tz = ZoneInfo(config.get("timezone", "America/Los_Angeles"))
-    body = {k: v for k, v in config.items() if k not in ("courses", "url", "timezone")}
+    skip = ("courses", "url", "timezone", "dates_from")
+    body = fill_dates({k: v for k, v in config.items() if k not in skip}, dates)
     for course in config["courses"]:
-        filled = substitute(body, course.get("vars", {}))
+        filled = substitute(body, fill_dates(course.get("vars", {}), dates))
         for item in filled.get("assignments", []):
             for field in TIME_FIELDS:
                 if item.get(field) is not None:
@@ -501,15 +511,21 @@ def main(argv=None):
     parser.add_argument("--course", type=int, action="append",
                         help="only this course ID (repeatable); default every course in the file")
     parser.add_argument("--keychain-service", default="canvas-token")
+    parser.add_argument("--check", action="store_true",
+                        help="only read the file and its dates and stop on an error; no Canvas call")
     args = parser.parse_args(argv)
 
     config = yaml.safe_load(Path(args.config).read_text())
-    courses = list(course_configs(config))
+    dates = load_dates(config.get("dates_from"), Path(args.config).resolve().parent)
+    courses = list(course_configs(config, dates))
     if args.course:
         unknown = set(args.course) - {cid for cid, _ in courses}
         if unknown:
             sys.exit(f"Not in the file: {sorted(unknown)}")
         courses = [(cid, c) for cid, c in courses if cid in args.course]
+    if args.check:
+        print(f"{args.config}: {len(courses)} course(s) read; every name and date resolves.")
+        return
 
     from canvasapi import Canvas
 

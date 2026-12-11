@@ -31,3 +31,5 @@ jobs:
         run: python3 canvas/tests/test_sync_calendar.py
       - name: Canvas course setup self-test
         run: python3 canvas/tests/test_setup_course.py
+      - name: Calendar dates self-test
+        run: python3 canvas/tests/test_course_dates.py
