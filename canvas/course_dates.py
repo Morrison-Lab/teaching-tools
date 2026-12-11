@@ -17,7 +17,7 @@ and `| short` gives "Tuesday, Mar 16". A time is written after it:
 An unknown key stops the run, so a renamed or removed calendar entry
 cannot leave a stale date in Canvas.
 
-Used by setup_course.py and sync_assignments.py.
+Used by setup_course.py, sync_assignments.py and sync_calendar.py.
 """
 
 import datetime as dt

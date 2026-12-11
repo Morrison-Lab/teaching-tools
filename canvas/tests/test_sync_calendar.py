@@ -126,6 +126,34 @@ class SyncCalendarTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             wanted_from(CONFIG + "  - {key: holiday, title: X, date: 2026-12-01}\n")
 
+    def test_dates_come_from_the_calendar_by_key(self):
+        keyed = """
+course_ids: [1, 2]
+dates_from: dates.yml
+events:
+  - {key: add, title: "Last day to add ({{date.add | short}})", date: "{{date.add}}"}
+  - {key: late, title: Late, date: "{{date.add + 2 days}}", time: "09:00-10:00"}
+"""
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "dates.yml").write_text("dates:\n  add: 2027-01-11\n")
+            path = Path(d) / "events.yml"
+            path.write_text(keyed)
+            config, wanted = sc.wanted_events(path)
+            self.assertEqual(wanted["add"]["title"], "Last day to add (Monday, Jan 11)")
+            self.assertTrue(wanted["add"]["all_day"])
+            self.assertEqual(wanted["add"]["start_at"].date(), dt.date(2027, 1, 11))
+            self.assertEqual(wanted["late"]["start_at"].date(), dt.date(2027, 1, 13))
+            self.assertEqual(sc.course_ids(config), [1, 2])
+            path.write_text(keyed.replace("{{date.add}}", "{{date.nope}}"))
+            with self.assertRaises(ValueError):
+                sc.wanted_events(path)
+
+    def test_course_id_or_course_ids(self):
+        self.assertEqual(sc.course_ids({"course_id": 5}), [5])
+        for bad in ({}, {"course_id": 1, "course_ids": [2]}, {"course_ids": []}):
+            with self.assertRaises(SystemExit):
+                sc.course_ids(bad)
+
 
 if __name__ == "__main__":
     unittest.main()
