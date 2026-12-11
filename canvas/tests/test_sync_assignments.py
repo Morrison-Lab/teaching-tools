@@ -83,6 +83,23 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(steps[0][0], "update")
         self.assertEqual(list(steps[0][2]), ["due_at"])
 
+    def test_dates_in_defaults_are_filled(self):
+        d = self.tmp.name
+        write(d, "dates.yml", "dates:\n  term-end: 2027-03-19\n")
+        write(d, "canvas.yml", (
+            "url: https://example.instructure.com\n"
+            "course_id: 1\n"
+            "files: ['hw*.qmd']\n"
+            "dates_from: dates.yml\n"
+            "defaults:\n"
+            "  submission_types: [online_upload]\n"
+            "  assignment_group: Homework\n"
+            "  lock_at: '{{date.term-end}}T23:59:00-07:00'\n"
+        ))
+        _, wanted = sa.wanted_assignments(self.config)
+        [item] = wanted
+        self.assertEqual(item["lock_at"], dt.datetime(2027, 3, 20, 6, 59, tzinfo=dt.timezone.utc))
+
     def test_refuses_naive_time_and_unknown_group(self):
         with self.assertRaises(ValueError):
             sa.parse_time("2026-10-14T23:59:00")
