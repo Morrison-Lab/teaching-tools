@@ -1,7 +1,8 @@
 # Reaching Canvas from a CLI or an agent session
 
 Institution-neutral notes on managing a Canvas LMS course from a CLI or an agent session,
-and the rules the scripts in this folder follow.
+kept beside the scripts in this folder.
+Its student-records list is the one [`AGENTS.md`](../AGENTS.md) points to.
 They lived in their own repository, `Morrison-Lab/canvas`, until 2026-12-15.
 
 Per-institution and per-course details (Canvas host, course IDs) belong in that course's own repository, not here,
@@ -48,6 +49,7 @@ v1.14.0 released 2026-09-18.
   It ships as a **cask**, and Homebrew 6.x's tap-trust gate refuses anything from a third-party tap until `brew trust` has run.
   Installing 1.14.0 prints `Warning: Calling postflight is deprecated!` from the tap's cask file (observed 2026-09-23); the install still completes and `canvas version` runs.
 - Auth precedence: `CANVAS_URL` + `CANVAS_TOKEN` env vars, then a keyring token (`canvas auth token set <name> --url <host>`), then OAuth (`canvas auth login`).
+  Where a repository's agent rules keep the token out of the environment, as this repository's [`AGENTS.md`](../AGENTS.md) does, use the keyring route.
 - Before an agent drives it, run `canvas agent guard --host claude-code --write`: it installs a PreToolUse hook that hard-blocks irreversible commands and asks before writes.
 - It cannot use route 3 above.
 

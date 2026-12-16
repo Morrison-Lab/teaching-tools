@@ -17,6 +17,9 @@ It came from `Morrison-Lab/canvas`, merged here on 2026-12-15 with that reposito
 Keep it institution-neutral: a Canvas host, a course ID, or anything else specific to one school or one
 course goes in that course's repository.
 
+- Never commit a token or a session cookie.
+- Confirm with the user before any write to a live course; students see it at once.
+
 ## Answer keys go up as a PDF and an HTML file
 
 Ezra, 2026-11-10: "so that students can examine 3d graphs in the solutions files, we should start uploading html versions of the solutions files in addition to the pdf versions, using the `embed-resources: true` option"
