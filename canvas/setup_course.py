@@ -505,8 +505,7 @@ def read_section_override(course, section_id, assignment):
         override = section.get_assignment_override(assignment.id)
     except ResourceDoesNotExist:
         return None
-    override.course_id = course.id
-    return override
+    return override   # canvasapi copies course_id from the section onto it
 
 
 def plan_existing_overrides(plan, course, assignment, section_dates, sections):
