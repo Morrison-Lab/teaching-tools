@@ -18,7 +18,8 @@ Keep it institution-neutral: a Canvas host, a course ID, or anything else specif
 course goes in that course's repository.
 
 - Never commit a token or a session cookie.
-- Confirm with the user before any write to a live course; students see it at once.
+- Confirm with the user before any write to a live course.
+  Students see it at once.
 
 ## Answer keys go up as a PDF and an HTML file
 

@@ -10,7 +10,8 @@ for example in a `CANVAS.md` there.
 
 ## Three ways in, in order of preference
 
-1. **Personal access token** (Canvas: Account -> Settings -> Approved Integrations -> New Access Token; shown once).
+1. **Personal access token** (Canvas: Account -> Settings -> Approved Integrations -> New Access Token).
+   Canvas shows it only once.
    Works with any client.
    Some institutions disable user-generated tokens, in which case the **New Access Token** button is absent or greyed out,
    and only a Canvas admin can issue one.
@@ -36,9 +37,13 @@ for example in a `CANVAS.md` there.
 - **Do:** try route 3 from the user's existing browser session before telling them the API is unreachable without a token.
 - **Do:** find the course ID with `GET /api/v1/courses?enrollment_type=teacher`, and record it in the course repo.
 - **Don't:** copy the session cookie out of the browser into a CLI, env var, or file --- that is handling a credential.
-- **Don't:** write to a live course without confirming first; students see the change immediately.
+- **Don't:** write to a live course without confirming first.
+  Students see the change immediately.
 
-(Verified 2026-09-23 against a university Canvas instance, read-only: `/api/v1/users/self` and the teacher-course listing both returned 200 through the session; `_csrf_token` cookie present. Writes not yet exercised.)
+Route 3 was verified on 2026-09-23 against a university Canvas instance, read-only:
+`/api/v1/users/self` and the teacher-course listing both returned 200 through the session,
+and the `_csrf_token` cookie was present.
+Writes have not yet been exercised.
 
 ## canvas-cli (jjuanrivvera/canvas-cli)
 
@@ -47,7 +52,8 @@ v1.14.0 released 2026-09-18.
 
 - Install: `brew tap jjuanrivvera/canvas-cli && brew trust jjuanrivvera/canvas-cli && brew install canvas-cli`.
   It ships as a **cask**, and Homebrew 6.x's tap-trust gate refuses anything from a third-party tap until `brew trust` has run.
-  Installing 1.14.0 prints `Warning: Calling postflight is deprecated!` from the tap's cask file (observed 2026-09-23); the install still completes and `canvas version` runs.
+  Installing 1.14.0 prints `Warning: Calling postflight is deprecated!` from the tap's cask file (observed 2026-09-23).
+  The install still completes, and `canvas version` runs.
 - Auth precedence: `CANVAS_URL` + `CANVAS_TOKEN` env vars, then a keyring token (`canvas auth token set <name> --url <host>`), then OAuth (`canvas auth login`).
   Where a repository's agent rules keep the token out of the environment, as this repository's [`AGENTS.md`](../AGENTS.md) does, use the keyring route.
 - Before an agent drives it, run `canvas agent guard --host claude-code --write`: it installs a PreToolUse hook that hard-blocks irreversible commands and asks before writes.
