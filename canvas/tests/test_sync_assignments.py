@@ -20,8 +20,9 @@ class FakeCourse:
         self.assignments = assignments
 
     def get_assignments(self, **kwargs):
-        # The script must never ask for extra (possibly student) data.
-        assert not kwargs, kwargs
+        # The script must never ask for extra (possibly student) data,
+        # and reads stored dates, not ones with the caller's overrides laid over.
+        assert kwargs == {"override_assignment_dates": False}, kwargs
         return self.assignments
 
 

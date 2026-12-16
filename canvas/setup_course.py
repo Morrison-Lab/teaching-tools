@@ -426,7 +426,9 @@ def to_api(fields):
 
 def plan_assignments(plan, course, config, state):
     existing = {}
-    for a in course.get_assignments():
+    # Stored dates: by default Canvas lays the caller's own section overrides over them
+    # (the most lenient), which would show a change on every run.
+    for a in course.get_assignments(override_assignment_dates=False):
         if a.name in existing:
             raise ValueError(f"Canvas has more than one assignment named {a.name!r}")
         existing[a.name] = a

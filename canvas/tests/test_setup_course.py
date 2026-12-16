@@ -114,7 +114,9 @@ class FakeCourse(Obj):
         return group
 
     def get_assignments(self, **kwargs):
-        assert not kwargs, kwargs
+        # Stored dates only: by default Canvas lays the caller's section
+        # overrides over them, and the script would then rewrite them each run.
+        assert kwargs == {"override_assignment_dates": False}, kwargs
         return self.assignments
 
     def create_assignment(self, assignment):
