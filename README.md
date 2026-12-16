@@ -66,7 +66,24 @@ Endpoints that return student records, and so are off limits:
 - activity: `/courses/:id/analytics/...`, page-view history, audit logs, `/conversations`,
   communication messages;
 - discussion entries and replies, which are student-authored;
-- assignment overrides and extensions, which can name the students they apply to.
+- assignment overrides and extensions, which can name the students they apply to,
+  with one exception, below.
+
+One override read is allowed: `GET /sections/:course_section_id/assignments/:assignment_id/override`,
+which returns that one section's override, or a 404
+([Canvas Assignments API](https://canvas.instructure.com/doc/api/assignments.html), read 2026-12-15).
+A section override names a section (`course_section_id`) and never students,
+and this path cannot return an ad hoc, per-student override.
+Never list an assignment's overrides (`GET .../assignments/:id/overrides`) or a course's batch of them:
+those return ad hoc overrides with their `student_ids`.
+Use only the override's `id`, `course_section_id` and date fields.
+The exception covers this one raw API call;
+the `canvas-cli` `overrides` command group below stays off limits.
+Ezra allowed this read on 2026-12-15 ("allow the section override read")
+for [`setup_course.py`](https://github.com/Morrison-Lab/teaching-tools/blob/main/canvas/setup_course.py) in `Morrison-Lab/teaching-tools`,
+which gives each section of a cross-listed course its own due times;
+see [Morrison-Lab/teaching-tools#35](https://github.com/Morrison-Lab/teaching-tools/pull/35).
+`GET /sections/:id` without `include[]` returns the section only, no roster, and needs no exception.
 
 `include[]` parameters can fold student data into an otherwise-safe response ---
 for example, `include[]=students` on a section returns its roster.
