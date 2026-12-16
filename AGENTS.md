@@ -18,7 +18,8 @@ No LLM account we use is approved for that data.
   assignments, assignment groups, pages, modules, announcements, files and calendar events.
   Never pass an `include[]` value, a `student_id` or a `user_id`,
   which can fold student data into an otherwise safe response.
-  [`Morrison-Lab/canvas`](https://github.com/Morrison-Lab/canvas) lists the endpoints this rules out.
+  [`canvas/README.md`](canvas/README.md) lists the endpoints this rules out,
+  and the one override read that is allowed.
 
 ## Canvas writes
 
