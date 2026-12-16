@@ -57,8 +57,8 @@ File:
     # lock_at are filled in again with each section's vars laid over the
     # course's. If any section's times differ from the assignment's own, every
     # section gets an assignment override with its times; the assignment keeps
-    # the times from the course's vars. An override is matched by section, and
-    # one the file no longer asks for is left alone.
+    # the times from the course's vars. An override is matched by section; one
+    # the file no longer asks for is reported as extra and left alone.
     settings:                          # PUT /courses/:id, compared field by field
       default_view: wiki               # wiki = the front page
       apply_assignment_group_weights: true
@@ -105,9 +105,10 @@ sync_assignments.py reads it. The token is never printed.
 Student records: this script calls only the course, page, assignment-group,
 assignment and module endpoints, and for section times the per-section
 override endpoint (GET /sections/:id/assignments/:id/override), which returns
-that section's override only, never an ad hoc override that names students.
-It never lists an assignment's overrides or a course's sections: the file
-names the sections by ID. It passes no student_id or user_id parameter and
+that section's override only, never an ad hoc override that names students,
+and GET /sections/:id, without include[], to check that each listed section
+is in the course. It never lists an assignment's overrides or a course's
+sections: the file names the sections by ID. It passes no student_id or user_id parameter and
 no include[] value but `syllabus_body` (course content) on the course itself,
 so it reads no roster, submission or grade. Keep it that
 way: those are FERPA education records, and must not be pulled at all.
@@ -186,6 +187,8 @@ def course_configs(config, dates=None):
             section_dates = section_times(raw, item, sections, course_vars, dates, tz)
             if section_dates:
                 item["section_dates"] = section_dates
+        filled["sections"] = [{"id": s["id"], "name": str(s.get("name", s["id"]))}
+                              for s in sections]
         check(filled)
         yield course["id"], filled
 
@@ -468,7 +471,8 @@ def plan_assignments(plan, course, config, state):
                     body["assignment_group_id"] = group_ids[changed["group"]]
                 old.edit(assignment=to_api(body))
             plan.add("update", f"assignment {name}", changed, edit)
-        plan_existing_overrides(plan, course, old, item.get("section_dates", []))
+        plan_existing_overrides(plan, course, old, item.get("section_dates", []),
+                                config.get("sections", []))
 
 
 def override_body(times):
@@ -505,8 +509,18 @@ def read_section_override(course, section_id, assignment):
     return override
 
 
-def plan_existing_overrides(plan, course, assignment, section_dates):
-    """Create or correct each section's override on an assignment Canvas has."""
+def plan_existing_overrides(plan, course, assignment, section_dates, sections):
+    """Create or correct each section's override on an assignment Canvas has.
+
+    A listed section's override that the file no longer asks for, as when the
+    sections' times come to agree, is reported as extra and left alone:
+    it still sets that section's times, so the report must show it.
+    """
+    wanted = {entry["section_id"] for entry in section_dates}
+    for section in sections:
+        unwanted = section["id"] not in wanted
+        if unwanted and read_section_override(course, section["id"], assignment) is not None:
+            plan.add("extra", f"override {assignment.name} / section {section['name']}")
     for entry in section_dates:
         label = f"override {assignment.name} / section {entry['section']}"
         times = {k: v for k, v in entry.items() if k in TIME_FIELDS}
@@ -524,6 +538,26 @@ def plan_existing_overrides(plan, course, assignment, section_dates):
         body.update(override_body(times))
         plan.add("update", label, changed,
                  lambda o=old, b=body: o.edit(assignment_override=b))
+
+
+def read_section(course, section_id):
+    """A section's fields by ID, with no include[], so no enrollments come back."""
+    response = course._requester.request("GET", f"sections/{section_id}")
+    return response.json()
+
+
+def check_sections(course, sections):
+    """Stop before planning when a listed section is not in this course.
+
+    The per-section override GET answers 404 both for "no override" and for a
+    section that is not there, so a mistyped ID would otherwise plan a create
+    that only fails under --apply, after earlier steps have written.
+    """
+    for section in sections:
+        found = read_section(course, section["id"])
+        elsewhere = found.get("course_id") != course.id
+        if elsewhere:
+            raise ValueError(f"section {section['name']} ({section['id']}) is not in course {course.id}")
 
 
 def plan_modules(plan, course, config, state):
@@ -603,6 +637,7 @@ def plan_item(plan, module_name, holder, old, item, position, urls_elsewhere, st
 
 def plan_course(course, config):
     plan, state = Plan(), {}
+    check_sections(course, config.get("sections", []))
     # Pages first: default_view "wiki" needs the front page to exist already.
     plan_pages(plan, course, config, state)
     plan_settings(plan, course, config.get("settings"))
