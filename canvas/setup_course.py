@@ -553,8 +553,13 @@ def check_sections(course, sections):
     section that is not there, so a mistyped ID would otherwise plan a create
     that only fails under --apply, after earlier steps have written.
     """
+    from canvasapi.exceptions import ResourceDoesNotExist
+
     for section in sections:
-        found = read_section(course, section["id"])
+        try:
+            found = read_section(course, section["id"])
+        except ResourceDoesNotExist:
+            found = {}
         elsewhere = found.get("course_id") != course.id
         if elsewhere:
             raise ValueError(f"section {section['name']} ({section['id']}) is not in course {course.id}")

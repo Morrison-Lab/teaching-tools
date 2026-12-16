@@ -303,9 +303,10 @@ class FakeResponse:
 class FakeRequester:
     """Canvas's HTTP layer: answers the section and override paths, records the rest."""
 
-    def __init__(self, course_id=1, overrides=None):
+    def __init__(self, course_id=1, overrides=None, missing_sections=()):
         self.course_id = course_id
         self.overrides = overrides or {}   # (section id, assignment id) -> override JSON
+        self.missing_sections = set(missing_sections)
         self.calls = []
 
     def request(self, method, endpoint, _kwargs=None, **kwargs):
@@ -320,6 +321,9 @@ class FakeRequester:
                 raise ResourceDoesNotExist("Not Found")
             return FakeResponse(dict(found))
         is_section_get = method == "GET" and parts[0] == "sections"
+        missing = is_section_get and int(parts[1]) in self.missing_sections
+        if missing:
+            raise ResourceDoesNotExist("Not Found")
         if is_section_get:
             return FakeResponse({"id": int(parts[1]), "course_id": self.course_id})
         return FakeResponse({})
@@ -342,6 +346,35 @@ class SectionOverrideTest(unittest.TestCase):
         course = FakeCourse(_requester=FakeRequester(course_id=999))
         with self.assertRaises(ValueError):
             sc.plan_course(course, self.config())
+
+    def test_section_not_found_refused(self):
+        course = FakeCourse(_requester=FakeRequester(missing_sections=[72]))
+        with self.assertRaises(ValueError):
+            sc.plan_course(course, self.config())
+
+    def test_canvas_call_creating_override_on_new_assignment(self):
+        """The real Assignment.create_override, on a fake HTTP layer."""
+        from canvasapi.assignment import Assignment
+
+        requester = FakeRequester()
+        course = FakeCourse(_requester=requester)
+
+        def create_assignment(assignment):
+            made = Assignment(requester, {"id": 200 + len(course.assignments), "course_id": 1,
+                                          **assignment})
+            course.assignments.append(made)
+            return made
+        course.create_assignment = create_assignment
+        run(course, self.config())
+        posts = [(endpoint, body) for method, endpoint, body in requester.calls if method == "POST"]
+        self.assertEqual(posts, [
+            ("courses/1/assignments/200/overrides",
+             [("assignment_override[course_section_id]", 71),
+              ("assignment_override[due_at]", "2027-01-29T11:50:00-08:00")]),
+            ("courses/1/assignments/200/overrides",
+             [("assignment_override[course_section_id]", 72),
+              ("assignment_override[due_at]", "2027-01-29T09:50:00-08:00")]),
+        ])
 
     def test_override_no_longer_wanted_reported_as_extra(self):
         lab = FakeAssignment(id=6, name="Lab 1", published=False, assignment_group_id=None,
