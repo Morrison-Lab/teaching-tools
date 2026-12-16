@@ -29,6 +29,14 @@ class Obj(SimpleNamespace):
                     setattr(self, k, v)
 
 
+class FakeAssignment(Obj):
+    """An assignment that records the section overrides made on it."""
+
+    def create_override(self, assignment_override):
+        self.__dict__.setdefault("overrides_made", []).append(assignment_override)
+        return Obj(**assignment_override)
+
+
 class FakeModule(Obj):
     def get_module_items(self, **kwargs):
         assert not kwargs, kwargs   # never ask for student data
@@ -108,7 +116,7 @@ class FakeCourse(Obj):
         return self.assignments
 
     def create_assignment(self, assignment):
-        made = Obj(id=200 + len(self.assignments), **assignment)
+        made = FakeAssignment(id=200 + len(self.assignments), **assignment)
         self.assignments.append(made)
         return made
 
@@ -262,6 +270,80 @@ class SetupTest(unittest.TestCase):
         self.assertIn(("skip", "item Week 1 / Sets (already linked in Start Here)"),
                       [(k, label) for k, label, *_ in plan.steps])
         self.assertIn(("extra", "module Start Here"), [(k, label) for k, label, *_ in plan.steps])
+
+
+SECTIONS_CONFIG = {
+    "url": "https://example.instructure.com",
+    "timezone": "America/Los_Angeles",
+    "courses": [
+        {"id": 1, "vars": {"class_end": "11:50"},
+         "sections": [
+             {"id": 71, "name": "A", "vars": {"class_end": "11:50"}},
+             {"id": 72, "name": "B", "vars": {"class_end": "09:50"}},
+         ]},
+    ],
+    "assignment_groups": [{"name": "Exams", "weight": 100}],
+    "assignments": [
+        {"name": "Midterm", "group": "Exams", "due_at": "2027-01-29T{{class_end}}"},
+        {"name": "Lab 1", "group": "Exams", "due_at": "2027-01-11T22:00"},
+    ],
+}
+
+
+class SectionOverrideTest(unittest.TestCase):
+    def setUp(self):
+        self.saved = sc.read_section_override
+        self.existing = {}   # (section id, assignment id) -> override
+        sc.read_section_override = lambda course, section_id, assignment: \
+            self.existing.get((section_id, assignment.id))
+
+    def tearDown(self):
+        sc.read_section_override = self.saved
+
+    def config(self):
+        return dict(sc.course_configs(SECTIONS_CONFIG))[1]
+
+    def test_section_dates_only_where_a_section_differs(self):
+        midterm, lab = self.config()["assignments"]
+        self.assertEqual(midterm["due_at"], dt.datetime(2027, 1, 29, 11, 50, tzinfo=PT))
+        self.assertEqual(
+            [(s["section_id"], s["due_at"]) for s in midterm["section_dates"]],
+            [(71, dt.datetime(2027, 1, 29, 11, 50, tzinfo=PT)),
+             (72, dt.datetime(2027, 1, 29, 9, 50, tzinfo=PT))])
+        self.assertNotIn("section_dates", lab)
+
+    def test_new_assignment_gets_an_override_per_section(self):
+        course = FakeCourse()
+        plan = run(course, self.config())
+        midterm = next(a for a in course.assignments if a.name == "Midterm")
+        self.assertNotIn("section_dates", midterm.__dict__)
+        self.assertEqual(midterm.overrides_made, [
+            {"course_section_id": 71, "due_at": "2027-01-29T11:50:00-08:00"},
+            {"course_section_id": 72, "due_at": "2027-01-29T09:50:00-08:00"},
+        ])
+        labels = [(k, label) for k, label, *_ in plan.steps]
+        self.assertIn(("create", "override Midterm / section B"), labels)
+
+    def test_existing_override_updated_keeping_unmanaged_times(self):
+        group = FakeGroup(id=100, name="Exams", group_weight=100, position=1, rules={})
+        midterm = FakeAssignment(id=5, name="Midterm", published=False, assignment_group_id=100,
+                                 due_at="2027-01-29T19:50:00Z")
+        course = FakeCourse(groups=[group], assignments=[midterm])
+        group.course = course
+        right = Obj(id=8, course_section_id=71, due_at="2027-01-29T19:50:00Z",
+                    unlock_at=None, lock_at=None)
+        wrong = Obj(id=9, course_section_id=72, due_at="2027-01-29T19:50:00Z",
+                    unlock_at="2027-01-20T08:00:00Z", lock_at=None)
+        self.existing = {(71, 5): right, (72, 5): wrong}
+        plan = run(course, self.config())
+        steps = {label: (k, fields) for k, label, fields, _ in plan.steps}
+        self.assertNotIn("override Midterm / section A", steps)
+        self.assertEqual(steps["override Midterm / section B"][0], "update")
+        # Canvas clears an override's time it is not sent, so the unlock time is sent back.
+        self.assertEqual(wrong.edits, [{"assignment_override": {
+            "due_at": "2027-01-29T09:50:00-08:00",
+            "unlock_at": "2027-01-20T08:00:00Z", "lock_at": None}}])
+        self.assertFalse(hasattr(right, "edits"))
 
 
 if __name__ == "__main__":
