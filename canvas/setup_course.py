@@ -44,8 +44,21 @@ File:
     courses:                           # one entry per Canvas course
       - id: 1931969
         vars: {section: "13746", final_date: 2027-03-16}
+        sections:                      # optional: sections in one course whose
+          - id: 2194648                # times differ, by Canvas section ID
+            name: "13746"              # shown in the report only
+            vars: {class_end: "11:50"}
+          - id: 2194647
+            name: "13748"
+            vars: {class_end: "09:50"}
     # In every string below, {{name}} is replaced by that course's vars[name],
     # so one file can set up several sections that differ only in a few values.
+    # When a course lists sections, an assignment's due_at, unlock_at and
+    # lock_at are filled in again with each section's vars laid over the
+    # course's. If any section's times differ from the assignment's own, every
+    # section gets an assignment override with its times; the assignment keeps
+    # the times from the course's vars. An override is matched by section; one
+    # the file no longer asks for is reported as extra and left alone.
     settings:                          # PUT /courses/:id, compared field by field
       default_view: wiki               # wiki = the front page
       apply_assignment_group_weights: true
@@ -90,7 +103,12 @@ keychain item named by --keychain-service (default `canvas-token`), read as
 sync_assignments.py reads it. The token is never printed.
 
 Student records: this script calls only the course, page, assignment-group,
-assignment and module endpoints, with no student_id or user_id parameter and
+assignment and module endpoints, and for section times the per-section
+override endpoint (GET /sections/:id/assignments/:id/override), which returns
+that section's override only, never an ad hoc override that names students,
+and GET /sections/:id, without include[], to check that each listed section
+is in the course. It never lists an assignment's overrides or a course's
+sections: the file names the sections by ID. It passes no student_id or user_id parameter and
 no include[] value but `syllabus_body` (course content) on the course itself,
 so it reads no roster, submission or grade. Keep it that
 way: those are FERPA education records, and must not be pulled at all.
@@ -157,13 +175,48 @@ def course_configs(config, dates=None):
     skip = ("courses", "url", "timezone", "dates_from")
     body = fill_dates({k: v for k, v in config.items() if k not in skip}, dates)
     for course in config["courses"]:
-        filled = substitute(body, fill_dates(course.get("vars", {}), dates))
-        for item in filled.get("assignments", []):
+        course_vars = fill_dates(course.get("vars", {}), dates)
+        filled = substitute(body, course_vars)
+        sections = course.get("sections", [])
+        pairs = zip(body.get("assignments", []), filled.get("assignments", []))
+        for raw, item in pairs:
             for field in TIME_FIELDS:
-                if item.get(field) is not None:
+                has_time = item.get(field) is not None
+                if has_time:
                     item[field] = as_time(item[field], tz)
+            section_dates = section_times(raw, item, sections, course_vars, dates, tz)
+            if section_dates:
+                item["section_dates"] = section_dates
+        filled["sections"] = [{"id": s["id"], "name": str(s.get("name", s["id"]))}
+                              for s in sections]
         check(filled)
         yield course["id"], filled
+
+
+def section_times(raw, item, sections, course_vars, dates, tz):
+    """Each section's own times for one assignment, or [] when none differ.
+
+    `raw` is the assignment before its {{name}}s were filled in. Each section's
+    vars are laid over the course's, and the time fields are filled in again
+    with them. When any section's times differ from the assignment's own, every
+    section gets an override, so each section's dates are set explicitly and
+    none rests on the "Everyone else" dates.
+    """
+    out = []
+    differ = False
+    for section in sections:
+        section_vars = fill_dates(section.get("vars", {}), dates)
+        variables = {**course_vars, **section_vars}
+        times = {}
+        for field in TIME_FIELDS:
+            if raw.get(field) is None:
+                continue
+            filled = substitute(raw[field], variables)
+            times[field] = as_time(filled, tz)
+            differ = differ or times[field] != item.get(field)
+        label = str(section.get("name", section["id"]))
+        out.append({"section_id": section["id"], "section": label, **times})
+    return out if differ else []
 
 
 def check(config):
@@ -373,15 +426,19 @@ def to_api(fields):
 
 def plan_assignments(plan, course, config, state):
     existing = {}
-    for a in course.get_assignments():
+    # Stored dates: by default Canvas lays the caller's own section overrides over them
+    # (the most lenient), which would show a change on every run.
+    for a in course.get_assignments(override_assignment_dates=False):
         if a.name in existing:
             raise ValueError(f"Canvas has more than one assignment named {a.name!r}")
         existing[a.name] = a
     ids = state.setdefault("assignment_ids", {n: a.id for n, a in existing.items()})
     group_ids = state["group_ids"]
+    made = state.setdefault("assignments_made", {})
+    not_synced = ("name", "group", "published", "create", "section_dates")
     for item in config.get("assignments", []):
         name = item["name"]
-        want = {k: v for k, v in item.items() if k not in ("name", "group", "published", "create")}
+        want = {k: v for k, v in item.items() if k not in not_synced}
         old = existing.get(name)
         if old is None and item.get("create") is False:
             plan.add("missing", f"assignment {name} (made elsewhere; not created here)")
@@ -394,11 +451,13 @@ def plan_assignments(plan, course, config, state):
                 body = dict(create)
                 if group is not None:
                     body["assignment_group_id"] = group_ids[group]
-                ids[name] = course.create_assignment(to_api(body)).id
+                made[name] = course.create_assignment(to_api(body))
+                ids[name] = made[name].id
             shown = {k: v for k, v in create.items() if k != "description"}
             if "group" in item:
                 shown["group"] = item["group"]
             plan.add("create", label, shown, do)
+            plan_new_overrides(plan, name, item.get("section_dates", []), made)
             continue
         changed = diff(want, old, ASSIGNMENT_FIELDS)
         if "group" in item:
@@ -414,6 +473,97 @@ def plan_assignments(plan, course, config, state):
                     body["assignment_group_id"] = group_ids[changed["group"]]
                 old.edit(assignment=to_api(body))
             plan.add("update", f"assignment {name}", changed, edit)
+        plan_existing_overrides(plan, course, old, item.get("section_dates", []),
+                                config.get("sections", []))
+
+
+def override_body(times):
+    """An override's time fields, as the API takes them."""
+    return {field: value.isoformat() for field, value in times.items() if field in TIME_FIELDS}
+
+
+def plan_new_overrides(plan, name, section_dates, made):
+    """One override per section on an assignment this run creates."""
+    for entry in section_dates:
+        body = {"course_section_id": entry["section_id"], **override_body(entry)}
+
+        def create(name=name, body=body):
+            made[name].create_override(assignment_override=body)
+        times = {k: v for k, v in entry.items() if k in TIME_FIELDS}
+        plan.add("create", f"override {name} / section {entry['section']}", times, create)
+
+
+def read_section_override(course, section_id, assignment):
+    """The one override of `assignment` for a section, or None.
+
+    GET /sections/:id/assignments/:id/override returns only that section's
+    override, never an ad hoc one, which would name students.
+    """
+    from canvasapi.exceptions import ResourceDoesNotExist
+    from canvasapi.section import Section
+
+    section = Section(course._requester, {"id": section_id, "course_id": course.id})
+    try:
+        override = section.get_assignment_override(assignment.id)
+    except ResourceDoesNotExist:
+        return None
+    return override   # canvasapi copies course_id from the section onto it
+
+
+def plan_existing_overrides(plan, course, assignment, section_dates, sections):
+    """Create or correct each section's override on an assignment Canvas has.
+
+    A listed section's override that the file no longer asks for, as when the
+    sections' times come to agree, is reported as extra and left alone:
+    it still sets that section's times, so the report must show it.
+    """
+    wanted = {entry["section_id"] for entry in section_dates}
+    for section in sections:
+        unwanted = section["id"] not in wanted
+        if unwanted and read_section_override(course, section["id"], assignment) is not None:
+            plan.add("extra", f"override {assignment.name} / section {section['name']}")
+    for entry in section_dates:
+        label = f"override {assignment.name} / section {entry['section']}"
+        times = {k: v for k, v in entry.items() if k in TIME_FIELDS}
+        old = read_section_override(course, entry["section_id"], assignment)
+        if old is None:
+            body = {"course_section_id": entry["section_id"], **override_body(times)}
+            plan.add("create", label, times,
+                     lambda a=assignment, b=body: a.create_override(assignment_override=b))
+            continue
+        changed = {f: v for f, v in times.items() if not same(f, v, getattr(old, f, None))}
+        if not changed:
+            continue
+        # Canvas clears any time an override update leaves out, so send back the rest.
+        body = {f: getattr(old, f, None) for f in TIME_FIELDS}
+        body.update(override_body(times))
+        plan.add("update", label, changed,
+                 lambda o=old, b=body: o.edit(assignment_override=b))
+
+
+def read_section(course, section_id):
+    """A section's fields by ID, with no include[], so no enrollments come back."""
+    response = course._requester.request("GET", f"sections/{section_id}")
+    return response.json()
+
+
+def check_sections(course, sections):
+    """Stop before planning when a listed section is not in this course.
+
+    The per-section override GET answers 404 both for "no override" and for a
+    section that is not there, so a mistyped ID would otherwise plan a create
+    that only fails under --apply, after earlier steps have written.
+    """
+    from canvasapi.exceptions import ResourceDoesNotExist
+
+    for section in sections:
+        try:
+            found = read_section(course, section["id"])
+        except ResourceDoesNotExist:
+            found = {}
+        elsewhere = found.get("course_id") != course.id
+        if elsewhere:
+            raise ValueError(f"section {section['name']} ({section['id']}) is not in course {course.id}")
 
 
 def plan_modules(plan, course, config, state):
@@ -493,6 +643,7 @@ def plan_item(plan, module_name, holder, old, item, position, urls_elsewhere, st
 
 def plan_course(course, config):
     plan, state = Plan(), {}
+    check_sections(course, config.get("sections", []))
     # Pages first: default_view "wiki" needs the front page to exist already.
     plan_pages(plan, course, config, state)
     plan_settings(plan, course, config.get("settings"))

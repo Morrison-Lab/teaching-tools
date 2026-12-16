@@ -420,7 +420,8 @@ def to_api(fields):
 def plan(course, wanted, group_ids, allow_unpublish=False):
     """Return a list of (action, item, fields, existing) without writing."""
     existing, seen_twice = {}, set()
-    for a in course.get_assignments():
+    # Stored dates: by default Canvas lays the caller's own section overrides over them.
+    for a in course.get_assignments(override_assignment_dates=False):
         if a.name in existing:
             seen_twice.add(a.name)
         existing[a.name] = a

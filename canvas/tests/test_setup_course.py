@@ -29,6 +29,14 @@ class Obj(SimpleNamespace):
                     setattr(self, k, v)
 
 
+class FakeAssignment(Obj):
+    """An assignment that records the section overrides made on it."""
+
+    def create_override(self, assignment_override):
+        self.__dict__.setdefault("overrides_made", []).append(assignment_override)
+        return Obj(**assignment_override)
+
+
 class FakeModule(Obj):
     def get_module_items(self, **kwargs):
         assert not kwargs, kwargs   # never ask for student data
@@ -70,6 +78,8 @@ class FakeCourse(Obj):
                         apply_assignment_group_weights=False, syllabus_body="",
                         pages=[], groups=[], assignments=[], modules=[], updates=[])
         super().__init__(**{**defaults, **kwargs})
+        if "_requester" not in kwargs:
+            self._requester = FakeRequester(course_id=self.id)
 
     def update(self, course):
         # Canvas: "A Front Page is required" for the wiki home view.
@@ -104,11 +114,13 @@ class FakeCourse(Obj):
         return group
 
     def get_assignments(self, **kwargs):
-        assert not kwargs, kwargs
+        # Stored dates only: by default Canvas lays the caller's section
+        # overrides over them, and the script would then rewrite them each run.
+        assert kwargs == {"override_assignment_dates": False}, kwargs
         return self.assignments
 
     def create_assignment(self, assignment):
-        made = Obj(id=200 + len(self.assignments), **assignment)
+        made = FakeAssignment(id=200 + len(self.assignments), **assignment)
         self.assignments.append(made)
         return made
 
@@ -262,6 +274,184 @@ class SetupTest(unittest.TestCase):
         self.assertIn(("skip", "item Week 1 / Sets (already linked in Start Here)"),
                       [(k, label) for k, label, *_ in plan.steps])
         self.assertIn(("extra", "module Start Here"), [(k, label) for k, label, *_ in plan.steps])
+
+
+SECTIONS_CONFIG = {
+    "url": "https://example.instructure.com",
+    "timezone": "America/Los_Angeles",
+    "courses": [
+        {"id": 1, "vars": {"class_end": "11:50"},
+         "sections": [
+             {"id": 71, "name": "A", "vars": {"class_end": "11:50"}},
+             {"id": 72, "name": "B", "vars": {"class_end": "09:50"}},
+         ]},
+    ],
+    "assignment_groups": [{"name": "Exams", "weight": 100}],
+    "assignments": [
+        {"name": "Midterm", "group": "Exams", "due_at": "2027-01-29T{{class_end}}"},
+        {"name": "Lab 1", "group": "Exams", "due_at": "2027-01-11T22:00"},
+    ],
+}
+
+
+class FakeResponse:
+    def __init__(self, data):
+        self.data = data
+
+    def json(self):
+        return self.data
+
+
+class FakeRequester:
+    """Canvas's HTTP layer: answers the section and override paths, records the rest."""
+
+    def __init__(self, course_id=1, overrides=None, missing_sections=()):
+        self.course_id = course_id
+        self.overrides = overrides or {}   # (section id, assignment id) -> override JSON
+        self.missing_sections = set(missing_sections)
+        self.calls = []
+
+    def request(self, method, endpoint, _kwargs=None, **kwargs):
+        from canvasapi.exceptions import ResourceDoesNotExist
+
+        self.calls.append((method, endpoint, _kwargs))
+        parts = endpoint.split("/")
+        is_override_get = method == "GET" and parts[0] == "sections" and len(parts) == 5
+        if is_override_get:
+            found = self.overrides.get((int(parts[1]), int(parts[3])))
+            if found is None:
+                raise ResourceDoesNotExist("Not Found")
+            return FakeResponse(dict(found))
+        is_section_get = method == "GET" and parts[0] == "sections"
+        missing = is_section_get and int(parts[1]) in self.missing_sections
+        if missing:
+            raise ResourceDoesNotExist("Not Found")
+        if is_section_get:
+            return FakeResponse({"id": int(parts[1]), "course_id": self.course_id})
+        return FakeResponse({})
+
+
+class SectionOverrideTest(unittest.TestCase):
+    def setUp(self):
+        self.saved = sc.read_section_override
+        self.existing = {}   # (section id, assignment id) -> override
+        sc.read_section_override = lambda course, section_id, assignment: \
+            self.existing.get((section_id, assignment.id))
+
+    def tearDown(self):
+        sc.read_section_override = self.saved
+
+    def config(self):
+        return dict(sc.course_configs(SECTIONS_CONFIG))[1]
+
+    def test_section_in_another_course_refused(self):
+        course = FakeCourse(_requester=FakeRequester(course_id=999))
+        with self.assertRaises(ValueError):
+            sc.plan_course(course, self.config())
+
+    def test_section_not_found_refused(self):
+        course = FakeCourse(_requester=FakeRequester(missing_sections=[72]))
+        with self.assertRaises(ValueError):
+            sc.plan_course(course, self.config())
+
+    def test_canvas_call_creating_override_on_new_assignment(self):
+        """The real Assignment.create_override, on a fake HTTP layer."""
+        from canvasapi.assignment import Assignment
+
+        requester = FakeRequester()
+        course = FakeCourse(_requester=requester)
+
+        def create_assignment(assignment):
+            made = Assignment(requester, {"id": 200 + len(course.assignments), "course_id": 1,
+                                          **assignment})
+            course.assignments.append(made)
+            return made
+        course.create_assignment = create_assignment
+        run(course, self.config())
+        posts = [(endpoint, body) for method, endpoint, body in requester.calls if method == "POST"]
+        self.assertEqual(posts, [
+            ("courses/1/assignments/200/overrides",
+             [("assignment_override[course_section_id]", 71),
+              ("assignment_override[due_at]", "2027-01-29T11:50:00-08:00")]),
+            ("courses/1/assignments/200/overrides",
+             [("assignment_override[course_section_id]", 72),
+              ("assignment_override[due_at]", "2027-01-29T09:50:00-08:00")]),
+        ])
+
+    def test_override_no_longer_wanted_reported_as_extra(self):
+        lab = FakeAssignment(id=6, name="Lab 1", published=False, assignment_group_id=None,
+                             due_at="2027-01-12T06:00:00Z")
+        course = FakeCourse(assignments=[lab], _requester=FakeRequester())
+        self.existing = {(71, 6): Obj(id=3, course_section_id=71, due_at="2027-01-12T06:00:00Z")}
+        plan = sc.plan_course(course, self.config())
+        labels = [(k, label) for k, label, *_ in plan.steps]
+        self.assertIn(("extra", "override Lab 1 / section A"), labels)
+
+    def test_canvas_calls_for_a_section_override(self):
+        """The real read_section_override and AssignmentOverride.edit, on a fake HTTP layer."""
+        sc.read_section_override = self.saved
+        requester = FakeRequester(overrides={(72, 5): {
+            "id": 9, "assignment_id": 5, "course_section_id": 72,
+            "due_at": "2027-01-29T19:50:00Z", "unlock_at": None, "lock_at": None}})
+        group = FakeGroup(id=100, name="Exams", group_weight=100, position=1, rules={})
+        midterm = FakeAssignment(id=5, name="Midterm", published=False, assignment_group_id=100,
+                                 due_at="2027-01-29T19:50:00Z")
+        course = FakeCourse(groups=[group], assignments=[midterm], _requester=requester)
+        group.course = course
+        run(course, self.config())
+        gets = [endpoint for method, endpoint, _ in requester.calls if method == "GET"]
+        self.assertIn("sections/71", gets)
+        self.assertIn("sections/72/assignments/5/override", gets)
+        puts = [(endpoint, body) for method, endpoint, body in requester.calls if method == "PUT"]
+        self.assertEqual(puts, [("courses/1/assignments/5/overrides/9", [
+            ("assignment_override[due_at]", "2027-01-29T09:50:00-08:00"),
+            ("assignment_override[lock_at]", None),
+            ("assignment_override[unlock_at]", None)])])
+        # Section A had no override (404), so one was created on the assignment.
+        self.assertEqual(midterm.overrides_made,
+                         [{"course_section_id": 71, "due_at": "2027-01-29T11:50:00-08:00"}])
+
+    def test_section_dates_only_where_a_section_differs(self):
+        midterm, lab = self.config()["assignments"]
+        self.assertEqual(midterm["due_at"], dt.datetime(2027, 1, 29, 11, 50, tzinfo=PT))
+        self.assertEqual(
+            [(s["section_id"], s["due_at"]) for s in midterm["section_dates"]],
+            [(71, dt.datetime(2027, 1, 29, 11, 50, tzinfo=PT)),
+             (72, dt.datetime(2027, 1, 29, 9, 50, tzinfo=PT))])
+        self.assertNotIn("section_dates", lab)
+
+    def test_new_assignment_gets_an_override_per_section(self):
+        course = FakeCourse()
+        plan = run(course, self.config())
+        midterm = next(a for a in course.assignments if a.name == "Midterm")
+        self.assertNotIn("section_dates", midterm.__dict__)
+        self.assertEqual(midterm.overrides_made, [
+            {"course_section_id": 71, "due_at": "2027-01-29T11:50:00-08:00"},
+            {"course_section_id": 72, "due_at": "2027-01-29T09:50:00-08:00"},
+        ])
+        labels = [(k, label) for k, label, *_ in plan.steps]
+        self.assertIn(("create", "override Midterm / section B"), labels)
+
+    def test_existing_override_updated_keeping_unmanaged_times(self):
+        group = FakeGroup(id=100, name="Exams", group_weight=100, position=1, rules={})
+        midterm = FakeAssignment(id=5, name="Midterm", published=False, assignment_group_id=100,
+                                 due_at="2027-01-29T19:50:00Z")
+        course = FakeCourse(groups=[group], assignments=[midterm])
+        group.course = course
+        right = Obj(id=8, course_section_id=71, due_at="2027-01-29T19:50:00Z",
+                    unlock_at=None, lock_at=None)
+        wrong = Obj(id=9, course_section_id=72, due_at="2027-01-29T19:50:00Z",
+                    unlock_at="2027-01-20T08:00:00Z", lock_at=None)
+        self.existing = {(71, 5): right, (72, 5): wrong}
+        plan = run(course, self.config())
+        steps = {label: (k, fields) for k, label, fields, _ in plan.steps}
+        self.assertNotIn("override Midterm / section A", steps)
+        self.assertEqual(steps["override Midterm / section B"][0], "update")
+        # Canvas clears an override's time it is not sent, so the unlock time is sent back.
+        self.assertEqual(wrong.edits, [{"assignment_override": {
+            "due_at": "2027-01-29T09:50:00-08:00",
+            "unlock_at": "2027-01-20T08:00:00Z", "lock_at": None}}])
+        self.assertFalse(hasattr(right, "edits"))
 
 
 if __name__ == "__main__":
