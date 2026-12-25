@@ -8,7 +8,7 @@ They lived in their own repository, `Morrison-Lab/canvas`, until 2026-12-15.
 Per-institution and per-course details (Canvas host, course IDs) belong in that course's own repository, not here,
 for example in a `CANVAS.md` there.
 
-## Three ways in, in order of preference
+## Two ways in, in order of preference
 
 1. **Personal access token** (Canvas: Account -> Settings -> Approved Integrations -> New Access Token).
    Canvas shows it only once.
@@ -27,23 +27,19 @@ for example in a `CANVAS.md` there.
    and seeing the token's first characters there does not mean a new token was issued.
 2. **OAuth via an admin-issued developer key.**
    Needs a Canvas admin to create the key (redirect URI `http://localhost:8080/callback` for `canvas-cli`), after which no personal token is needed.
-3. **The instructor's logged-in browser session**, when neither of the above is available.
-   Canvas accepts the session cookie for same-origin requests, so `fetch('/api/v1/...')` from a tab on the Canvas host works with no token at all ---
-   for example through Claude in Chrome's JavaScript tool.
-   Reads need nothing more.
-   Writes (`POST`/`PUT`/`DELETE`) also need an `X-CSRF-Token` header set to `decodeURIComponent` of the `_csrf_token` cookie.
-   It works only while the browser is open and logged in, so it cannot run unattended or in CI.
 
-- **Do:** try route 3 from the user's existing browser session before telling them the API is unreachable without a token.
+Never use the instructor's logged-in browser session, for example through Claude in Chrome.
+Canvas does accept its cookie for API calls, so this looks like a way in when no token works,
+but it carries the instructor's full access, student records included, with nothing to refuse a request.
+Ezra ruled it out on 2026-10-22: "Never use Chrome or Claude in Chrome".
+
 - **Do:** find the course ID with `GET /api/v1/courses?enrollment_type=teacher`, and record it in the course repo.
 - **Don't:** copy the session cookie out of the browser into a CLI, env var, or file --- that is handling a credential.
 - **Don't:** write to a live course without confirming first.
   Students see the change immediately.
 
-Route 3 was verified on 2026-09-23 against a university Canvas instance, read-only:
-`/api/v1/users/self` and the teacher-course listing both returned 200 through the session,
-and the `_csrf_token` cookie was present.
-Writes have not yet been exercised.
+The scripts in this folder use the first way.
+Those the [main README](../README.md#scripts) lists read the token from the macOS keychain or the Linux keyring, as it [describes](../README.md#the-canvas-token).
 
 ## canvas-cli (jjuanrivvera/canvas-cli)
 
@@ -57,7 +53,6 @@ v1.14.0 released 2026-09-18.
 - Auth precedence: `CANVAS_URL` + `CANVAS_TOKEN` env vars, then a keyring token (`canvas auth token set <name> --url <host>`), then OAuth (`canvas auth login`).
   Where a repository's agent rules keep the token out of the environment, as this repository's [`AGENTS.md`](../AGENTS.md) does, use the keyring route.
 - Before an agent drives it, run `canvas agent guard --host claude-code --write`: it installs a PreToolUse hook that hard-blocks irreversible commands and asks before writes.
-- It cannot use route 3 above.
 
 ## Student records: never pull them
 
@@ -128,7 +123,7 @@ do not register it for a course.
 Each entry matches a command only when it starts with that literal prefix,
 so a global flag placed before the subcommand (`canvas --output json users list`) is not caught,
 nor is a student-data or student-scoping flag on a command the list does not name,
-and neither is the browser-session route, `canvas api`, or another agent.
+and neither is `canvas api` or another agent.
 
 ## License
 

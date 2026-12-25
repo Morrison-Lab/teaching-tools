@@ -2,6 +2,7 @@
 # requires-python = ">=3.9"
 # dependencies = [
 #     "canvasapi",
+#     "keyring; sys_platform != 'darwin'",
 #     "pyyaml",
 # ]
 # ///
@@ -98,9 +99,9 @@ Items open in a new tab (`new_tab: true`) unless the file says otherwise.
 An item's position is set only when it is created, so reordering the items of
 an existing module in the file does not move them in Canvas.
 
-Token: the CANVAS_TOKEN environment variable if set, otherwise the macOS
-keychain item named by --keychain-service (default `canvas-token`), read as
-sync_assignments.py reads it. The token is never printed.
+Token: the item named by --keychain-service (default `canvas-token`) in the
+macOS keychain, or in the system keyring elsewhere; the CANVAS_TOKEN
+environment variable, if set, comes first. The token is never printed.
 
 Student records: this script calls only the course, page, assignment-group,
 assignment and module endpoints, and for section times the per-section
@@ -110,8 +111,8 @@ and GET /sections/:id, without include[], to check that each listed section
 is in the course. It never lists an assignment's overrides or a course's
 sections: the file names the sections by ID. It passes no student_id or user_id parameter and
 no include[] value but `syllabus_body` (course content) on the course itself,
-so it reads no roster, submission or grade. Keep it that
-way: those are FERPA education records, and must not be pulled at all.
+so it reads no roster, submission or grade. The client from _common.py
+refuses any other request, and any write without --apply. Keep it that way: those are FERPA education records, and must not be pulled at all.
 """
 
 import argparse
@@ -124,8 +125,8 @@ from zoneinfo import ZoneInfo
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _common import connect  # noqa: E402
 from course_dates import fill_dates, load_dates  # noqa: E402
-from sync_assignments import get_token  # noqa: E402
 
 VAR = re.compile(r"\{\{\s*([A-Za-z0-9_]+)\s*\}\}")
 TIME_FIELDS = ("due_at", "lock_at", "unlock_at")
@@ -678,9 +679,7 @@ def main(argv=None):
         print(f"{args.config}: {len(courses)} course(s) read; every name and date resolves.")
         return
 
-    from canvasapi import Canvas
-
-    canvas = Canvas(config["url"], get_token(args.keychain_service))
+    canvas = connect(config["url"], args.keychain_service, write=args.apply)
     for course_id, course_config in courses:
         # syllabus_body is course content, not student data; Canvas omits it unless asked.
         course = canvas.get_course(course_id, include=["syllabus_body"])

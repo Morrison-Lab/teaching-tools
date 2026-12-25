@@ -20,6 +20,14 @@ No LLM account we use is approved for that data.
   which can fold student data into an otherwise safe response.
   [`canvas/README.md`](canvas/README.md) lists the endpoints this rules out,
   and the one override read that is allowed.
+- Never run `canvas/canvas_recon.py`, `canvas/make_labs.py` or `canvas/generate_exercise_assignments.py`.
+  They are upstream's, with no dry run and no guard.
+  The last two publish assignments as soon as they run.
+- Reach Canvas only through `connect()` in [`canvas/_common.py`](canvas/_common.py).
+  Its client refuses any endpoint that is not on its list of course-content endpoints,
+  and any write without `--apply`.
+  Before adding an endpoint to that list, check in the Canvas API documentation
+  that its response names no student.
 
 ## Canvas writes
 
@@ -31,5 +39,13 @@ and add `--apply` only after the instructor approves that run.
 
 ## Canvas token
 
-The instructor's token lives in their Mac keychain, as item `canvas-token`.
-Scripts read it themselves; never print it, copy it into a file or an environment, or ask for it in chat.
+The instructor's token lives in their Mac keychain or Linux keyring, as item `canvas-token`.
+Scripts read it themselves, on either system.
+Never print it, copy it into a file or an environment, or ask for it in chat.
+
+## Nothing course-specific here
+
+This repository is public.
+Course, assignment and file IDs, and details of an assessment, go in the course's own repository.
+The one note in `canvas/notes/` predates this rule and is to move
+([#25](https://github.com/Morrison-Lab/teaching-tools/issues/25)).

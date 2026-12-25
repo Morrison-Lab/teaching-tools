@@ -2,6 +2,7 @@
 # requires-python = ">=3.9"
 # dependencies = [
 #     "canvasapi",
+#     "keyring; sys_platform != 'darwin'",
 #     "pyyaml",
 # ]
 # ///
@@ -82,21 +83,21 @@ Front matter of each file:
       solution: _output/solution/Homework/2026-fall-morrison/{stem}.pdf
       solution_unlock_at: 2026-11-06T23:59:00-08:00   # optional; default lock_at
 
-Token: the CANVAS_TOKEN environment variable if set, otherwise the macOS
-keychain item named by --keychain-service (default `canvas-token`). The
-token is never printed.
+Token: the item named by --keychain-service (default `canvas-token`) in the
+macOS keychain, or in the system keyring elsewhere; the CANVAS_TOKEN
+environment variable, if set, comes first. The token is never printed.
 
 Student records: this script calls only the course, assignment-group,
 assignment, folder and file endpoints, never with an include[] parameter, so it reads no
-roster, submission or grade. Keep it that way: those are FERPA education
-records, and must not be pulled at all.
+roster, submission or grade. The client from _common.py refuses any other
+request, and any write without --apply. Keep it that way: those are FERPA
+education records, and must not be pulled at all.
 """
 
 import argparse
 import datetime as dt
 import glob
 import os
-import subprocess
 import sys
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -104,6 +105,7 @@ from zoneinfo import ZoneInfo
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _common import connect, find_folder  # noqa: E402
 from course_dates import fill_dates, load_dates  # noqa: E402
 
 # Fields the script manages, and how to compare them with what Canvas returns.
@@ -294,15 +296,6 @@ def changes(item, existing, allow_unpublish=False):
     return diff
 
 
-def find_folder(course, path):
-    """The course folder at `path` (relative to the course's root), or None."""
-    full = "course files" + (f"/{path.strip('/')}" if path.strip("/") else "")
-    for folder in course.get_folders():
-        if folder.full_name == full:
-            return folder
-    return None
-
-
 def file_links(config, course, wanted):
     """Map each (folder, file name) attachment to its Canvas URL, or None if not uploaded."""
     present = {}
@@ -462,22 +455,6 @@ def report(steps):
             print(f"          {field}: {before}{describe(field, value)}")
 
 
-def get_token(service):
-    token = os.environ.get("CANVAS_TOKEN")
-    if token:
-        return token.strip()
-    if sys.platform != "darwin":
-        sys.exit("Set CANVAS_TOKEN, or run on a Mac with the token in the keychain.")
-    result = subprocess.run(
-        ["security", "find-generic-password", "-s", service, "-w"],
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        sys.exit(f"No keychain item named {service!r}; see the docstring.")
-    return result.stdout.strip()
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("config", help="the course's canvas.yml")
@@ -490,10 +467,8 @@ def main(argv=None):
     )
     args = parser.parse_args(argv)
 
-    from canvasapi import Canvas
-
     config, wanted = wanted_assignments(args.config)
-    canvas = Canvas(config["url"], get_token(args.keychain_service))
+    canvas = connect(config["url"], args.keychain_service, write=args.apply)
     course = canvas.get_course(config["course_id"])
     group_ids = {g.name: g.id for g in course.get_assignment_groups()}
 
