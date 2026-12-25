@@ -1,0 +1,670 @@
+(every command): --as-user --columns --config --dry-run --filter --instance --limit --no-cache --output --quiet --show-token --sort --verbose
+account-analytics completed-statistics:
+account-analytics term-activity:
+account-analytics term-grades:
+account-analytics term-statistics:
+account-analytics:
+account-calendars get:
+account-calendars list-for-account: --search
+account-calendars list: --search
+account-calendars update: --auto-subscribe --visible
+account-calendars:
+account-content-migrations create: --source-course-id --type
+account-content-migrations get:
+account-content-migrations issues:
+account-content-migrations list:
+account-content-migrations migrators:
+account-content-migrations:
+account-ext-tools-favorites add-rce:
+account-ext-tools-favorites add-topnav:
+account-ext-tools-favorites remove-rce:
+account-ext-tools-favorites remove-topnav:
+account-ext-tools-favorites:
+account-features delete-flag:
+account-features get-flag:
+account-features list-enabled:
+account-features list:
+account-features permissions: --permissions
+account-features set-flag: --state
+account-features settings:
+account-features:
+account-logins create: --password --sis-user-id --unique-id --user-id
+account-logins list: --user-id
+account-logins update: --password --unique-id
+account-logins:
+account-notifications create: --end-at --icon --message --roles --start-at --subject
+account-notifications delete:
+account-notifications get:
+account-notifications list:
+account-notifications update: --end-at --icon --message --roles --start-at --subject
+account-notifications:
+account-reports abort:
+account-reports delete:
+account-reports get:
+account-reports list:
+account-reports runs:
+account-reports start:
+account-reports:
+accounts get:
+accounts list: --include
+accounts sub: --recursive
+accounts:
+admins add: --account-id --role --role-id --send-confirmation --user-id
+admins list: --account-id
+admins remove: --account-id --role-id --user-id
+admins:
+agent guard: --all-writes --host --write
+agent:
+alias delete [rm remove]:
+alias list:
+alias set:
+alias:
+analytics activity: --course-id
+analytics assignments: --course-id
+analytics department: --account-id --term-id --type
+analytics students: --course-id --sort
+analytics user: --course-id --type
+analytics:
+announcements create: --course-id --delayed-at --message --published --title
+announcements delete: --course-id --force
+announcements get: --course-id
+announcements list: --active-only --course-id --end-date --include --latest-only --start-date
+announcements update: --course-id --delayed-at --message --title
+announcements:
+api get: --header --paginate --query --raw --show-headers
+api: --data --data-file --header --paginate --query --raw --show-headers
+appointment-groups create: --address --allow-observer --context --description --location --max-slots --min-slots --participants-per-slot --publish --sub-context --title --visibility
+appointment-groups delete: --force --reason
+appointment-groups get: --include
+appointment-groups groups: --status
+appointment-groups list: --context --include --past --scope
+appointment-groups next: --group-ids
+appointment-groups update: --address --allow-observer --context --description --location --max-slots --min-slots --participants-per-slot --publish --title --visibility
+appointment-groups users: --status
+appointment-groups:
+assignment-groups [ag]:
+assignment-groups create: --course-id --drop-highest --drop-lowest --name --position --weight
+assignment-groups delete: --course-id --force --move-to
+assignment-groups get: --course-id --include
+assignment-groups list: --course-id --include
+assignment-groups update: --course-id --drop-highest --drop-lowest --name --position --weight
+assignments create: --course-id --description --due-at --grading-type --group-id --json --json-file --lock-at --name --points --position --published --stdin --submission-types --unlock-at
+assignments delete: --course-id --force
+assignments get: --course-id --include
+assignments list: --bucket --course-id --include --order-by --search
+assignments update: --course-id --description --due-at --grading-type --group-id --json --json-file --lock-at --name --points --position --published --stdin --submission-types --unlock-at
+assignments:
+audit list: --account-id --assignment-id --course-id --end-time --grader-id --login-id --per-page --start-time --student-id --type --user-id
+audit:
+auth login: --client-id --client-secret --instance --mode --public-client
+auth logout:
+auth status:
+auth token remove:
+auth token set: --token --url
+auth token:
+auth-providers create: --auth-type --client-id --client-secret --login-attribute
+auth-providers delete:
+auth-providers force-password-reset:
+auth-providers get:
+auth-providers list:
+auth-providers restore:
+auth-providers sso-settings:
+auth-providers:
+auth:
+blackout-dates [blackouts]:
+blackout-dates create: --course-id --end-date --start-date --title
+blackout-dates delete: --course-id
+blackout-dates get: --course-id
+blackout-dates list: --course-id
+blackout-dates update: --course-id --end-date --start-date --title
+blueprint associations add: --course-id --course-ids-to-add --template-id
+blueprint associations list: --course-id --template-id
+blueprint associations remove: --course-id --course-ids-to-remove --template-id
+blueprint associations:
+blueprint changes: --course-id --template-id
+blueprint get: --course-id --template-id
+blueprint migrations get: --course-id --include --template-id
+blueprint migrations list: --course-id --template-id
+blueprint migrations:
+blueprint sync: --comment --copy-settings --course-id --publish --send-notification --template-id
+blueprint:
+bookmarks create: --name --position --url
+bookmarks delete:
+bookmarks get:
+bookmarks list:
+bookmarks update: --name --position --url
+bookmarks:
+brand get: --account-id --course-id
+brand:
+cache clear: --all
+cache stats:
+cache:
+calendar create: --address --all-day --context --course-id --description --end-at --location --start-at --title
+calendar delete: --force --reason --which
+calendar get:
+calendar list: --all-events --context --course-id --end-date --important-dates --start-date --type --undated --user-id
+calendar reserve:
+calendar update: --address --all-day --description --end-at --location --start-at --title --which
+calendar:
+collaborations list: --course-id --group-id --per-page
+collaborations members: --per-page
+collaborations:
+comm-channels create: --address --skip-confirmation --type --user-id
+comm-channels delete: --channel-id --user-id
+comm-channels list: --user-id
+comm-channels:
+comm-messages list: --per-page --user-id
+comm-messages:
+completion:
+conferences list: --course-id --group-id --per-page --state
+conferences:
+config account: --detect
+config add: --client-id --description --url
+config list:
+config remove: --force
+config show:
+config use:
+config:
+content-exports [exports ce]:
+content-exports create: --course-id --export-type --skip-notifications
+content-exports epub-create: --course-id
+content-exports epub-get: --course-id
+content-exports get: --course-id
+content-exports list: --course-id
+content-migrations [migrations cm]:
+content-migrations content: --course-id --type
+content-migrations create: --copy-options --course-id --date-shift --file --file-url --folder-id --selective --source-course-id --type
+content-migrations get: --course-id
+content-migrations issues: --course-id
+content-migrations list: --course-id
+content-migrations migrators: --course-id
+content-shares delete: --id --user-id
+content-shares get: --id --user-id
+content-shares list-received: --user-id
+content-shares list-sent: --user-id
+content-shares:
+context clear:
+context set:
+context show:
+context:
+conversations add-recipients: --recipients
+conversations archive:
+conversations create: --attachment-ids --body --context-code --force-new --group --media-comment-id --recipients --subject
+conversations delete: --force
+conversations get: --auto-mark-read
+conversations list: --filter --filter-mode --interleave --scope
+conversations mark-all-read:
+conversations mark-read:
+conversations reply: --attachment-ids --body --included-messages --media-comment-id
+conversations star:
+conversations unarchive:
+conversations unread-count:
+conversations unstar:
+conversations:
+course-extensions [cext]:
+course-extensions assignment: --assignment-id --course-id --extra-attempts --user-id
+course-extensions quiz: --course-id --extra-attempts --extra-time --manually-unlocked --user-id
+course-features [cfeatures]:
+course-features delete-flag: --course-id --feature
+course-features enabled: --course-id
+course-features get-flag: --course-id --feature
+course-features list: --course-id
+course-features set-flag: --course-id --feature --state
+course-nicknames delete-all:
+course-nicknames delete:
+course-nicknames get:
+course-nicknames list:
+course-nicknames set: --nickname
+course-nicknames:
+course-pacing [pacing pace]:
+course-pacing create: --course-id --end-date --exclude-weekends --hard-end-dates
+course-pacing delete: --course-id
+course-pacing get: --course-id
+course-pacing update: --course-id --end-date --exclude-weekends --hard-end-dates
+course-settings [csettings]:
+course-settings effective-due-dates: --course-id
+course-settings get: --course-id
+course-settings late-policy: --course-id
+course-settings permissions: --course-id
+course-settings recent-students: --course-id
+course-settings tabs: --course-id
+course-settings todo: --course-id
+courses create: --account --account-id --code --default-view --end-at --license --name --offer --public --sis-course-id --start-at --term
+courses delete: --event --force
+courses get: --include
+courses list: --account --account-id --enrollment-state --enrollment-type --include --order --search --sort --state
+courses update: --code --default-view --end-at --license --name --public --start-at
+courses:
+csp-settings add-domain: --domain
+csp-settings get:
+csp-settings lock: --locked
+csp-settings remove-domain: --domain
+csp-settings:
+developer-keys bind: --workflow-state
+developer-keys create: --email --name --notes --redirect-uri
+developer-keys list:
+developer-keys:
+discussions create: --allow-rating --course-id --delayed-post-at --group-id --lock-at --message --pinned --published --require-initial-post --title --type
+discussions delete-entry: --course-id --force --group-id
+discussions delete: --course-id --force --group-id
+discussions duplicate: --course-id --group-id
+discussions entries: --course-id --group-id
+discussions entry-list: --course-id --group-id --ids
+discussions get: --course-id --group-id --include
+discussions list: --announcements --course-id --filter --group-id --include --order-by --scope --search
+discussions mark-all-read: --course-id --group-id
+discussions mark-entries-read: --course-id --group-id
+discussions mark-entries-unread: --course-id --group-id
+discussions mark-entry-read: --course-id --group-id
+discussions mark-entry-unread: --course-id --group-id
+discussions mark-read: --course-id --group-id
+discussions mark-unread: --course-id --group-id
+discussions post: --course-id --group-id --message
+discussions rate-entry: --course-id --group-id --rating
+discussions reorder: --course-id --group-id --order
+discussions replies: --course-id --group-id
+discussions reply: --course-id --group-id --message
+discussions subscribe: --course-id --group-id
+discussions unsubscribe: --course-id --group-id
+discussions update-entry: --course-id --group-id --message
+discussions update: --allow-rating --course-id --delayed-post-at --group-id --lock-at --locked --message --pinned --published --require-initial-post --title --type
+discussions view: --course-id --group-id
+discussions:
+doctor: --json --verbose
+enrollment-terms create: --end-at --name --sis-term-id --start-at
+enrollment-terms delete:
+enrollment-terms get:
+enrollment-terms list:
+enrollment-terms update: --end-at --name --start-at
+enrollment-terms:
+enrollments accept: --course-id
+enrollments conclude: --course-id --force --task
+enrollments create: --course-id --notify --role --section-id --state --type --user-id
+enrollments get: --course-id
+enrollments list: --course-id --include --state --type --user-id
+enrollments reactivate: --course-id
+enrollments reject: --course-id
+enrollments:
+eportfolios delete: --force
+eportfolios get:
+eportfolios list: --user-id
+eportfolios pages:
+eportfolios:
+epub-exports create: --course-id
+epub-exports get: --course-id
+epub-exports list:
+epub-exports:
+error-reports create: --comments --email --severity --subject --url
+error-reports:
+external-tools [lti tools]:
+external-tools create: --account-id --config-type --config-url --config-xml --consumer-key --course-id --description --domain --json --json-file --name --privacy-level --shared-secret --url
+external-tools delete: --account-id --course-id --force
+external-tools get: --account-id --course-id
+external-tools launch: --assignment-id --course-id --launch-type --module-item-id
+external-tools list: --account-id --course-id --include-parents --search --selectable
+external-tools update: --account-id --consumer-key --course-id --description --domain --name --privacy-level --shared-secret --url
+favorites courses add:
+favorites courses list:
+favorites courses remove:
+favorites courses reset:
+favorites courses:
+favorites groups add:
+favorites groups list:
+favorites groups remove:
+favorites groups reset:
+favorites groups:
+favorites:
+files copy: --dest-folder-id --on-duplicate --source-file-id
+files delete: --force
+files download: --destination
+files get: --include
+files licenses: --course-id --group-id --user-id
+files list: --content-types --course-id --folder-id --group-id --include --order --search --sort --user-id
+files quota: --course-id --group-id --user-id
+files remove-usage-rights: --course-id --file-ids --folder-ids --group-id --user-id
+files reset-verifier:
+files set-usage-rights: --course-id --file-ids --folder-ids --group-id --legal-copyright --license --publish --use-justification --user-id
+files upload: --course-id --folder-id --hidden --locked --on-duplicate --parent-folder --user-id
+files:
+folders copy: --dest-folder-id --source-folder-id
+folders create: --course-id --group-id --hidden --lock-at --locked --name --parent-folder-id --position --unlock-at --user-id
+folders delete: --folder-id --force
+folders get: --folder-id
+folders list: --course-id --folder-id --group-id --user-id
+folders media: --course-id --group-id
+folders resolve-path: --course-id --group-id --path --user-id
+folders update: --folder-id --hidden --lock-at --locked --name --parent-folder-id --position --unlock-at
+folders:
+grades columns create: --course-id --hidden --position --read-only --teacher-notes --title
+grades columns data list: --course-id
+grades columns data set: --content --course-id --user-id
+grades columns data:
+grades columns delete: --course-id --force
+grades columns get: --course-id
+grades columns list: --course-id --include-hidden
+grades columns update: --course-id --hidden --position --read-only --teacher-notes --title
+grades columns:
+grades feed: --assignment-id --course-id --end-date --start-date --user-id
+grades history-day: --course-id --date
+grades history-submissions: --assignment-id --course-id --date --grader-id
+grades history: --course-id --end-date --start-date
+grades:
+grading-period-sets create: --title --weighted
+grading-period-sets delete-period:
+grading-period-sets delete:
+grading-period-sets list-periods:
+grading-period-sets list:
+grading-period-sets update: --title
+grading-period-sets:
+grading-periods [gp]:
+grading-periods delete: --course-id
+grading-periods get: --course-id
+grading-periods list: --course-id
+grading-periods update: --close-date --course-id --end-date --start-date --title --weight
+grading-standards [gs]:
+grading-standards create: --course-id --title
+grading-standards delete: --course-id
+grading-standards get: --course-id
+grading-standards list: --course-id
+groups activity-stream: --summary
+groups assignment-override: --assignment-id
+groups categories assign-members: --sync
+groups categories create: --account-id --auto-leader --course-id --create-group-count --group-limit --name --self-signup --sis-category-id --split-group-count
+groups categories delete: --force
+groups categories export:
+groups categories get:
+groups categories groups:
+groups categories list: --account-id --course-id
+groups categories update: --auto-leader --group-limit --name --self-signup --sis-category-id
+groups categories users:
+groups categories:
+groups collaborations:
+groups conferences:
+groups content-exports create: --export-type
+groups content-exports get: --export-id
+groups content-exports list:
+groups content-exports:
+groups create-standalone: --description --join-level --name --public --sis-group-id --storage-quota-mb
+groups create: --category-id --description --join-level --name --public --sis-group-id --storage-quota-mb
+groups delete: --force
+groups external-feeds create: --header --url --verbosity
+groups external-feeds delete: --feed-id
+groups external-feeds list:
+groups external-feeds:
+groups get: --include-permissions --include-users
+groups invite: --invitees
+groups list: --account-id --course-id --include-permissions --include-users --user-id
+groups members add: --user-id
+groups members list:
+groups members remove: --membership-id
+groups members:
+groups memberships get: --membership-id
+groups memberships list:
+groups memberships update: --membership-id --moderator --workflow-state
+groups memberships:
+groups permissions: --permissions
+groups tabs:
+groups update: --description --join-level --name --public --sis-group-id --storage-quota-mb
+groups users get: --user-id
+groups users remove-self:
+groups users remove: --user-id
+groups users update: --moderator --user-id --workflow-state
+groups users:
+groups:
+history list: --user-id
+history:
+jwts create: --workflow
+jwts refresh: --token
+jwts:
+live-assessments [live]:
+live-assessments list: --course-id
+live-assessments results: --assessment-id --course-id
+mcp claude disable: --config-path --server-name
+mcp claude enable: --config-path --env --log-level --server-name
+mcp claude list: --config-path
+mcp claude:
+mcp cursor disable: --config-path --server-name --workspace
+mcp cursor enable: --config-path --env --log-level --server-name --workspace
+mcp cursor list: --config-path --workspace
+mcp cursor:
+mcp start: --log-level
+mcp stream: --host --log-level --port
+mcp tools: --log-level
+mcp vscode disable: --config-path --server-name --workspace
+mcp vscode enable: --config-path --env --log-level --server-name --workspace
+mcp vscode list: --config-path --workspace
+mcp vscode:
+mcp: --readonly
+media attachments list: --course-id --group-id --order --per-page --sort
+media attachments tracks:
+media attachments update: --title
+media attachments:
+media objects list: --course-id --group-id --order --per-page --sort
+media objects tracks:
+media objects update: --title
+media objects:
+media:
+modules create: --course-id --name --position --prerequisite-modules --publish-final-grade --require-sequential-progress --unlock-at
+modules delete: --course-id --force
+modules get: --course-id --include
+modules items create: --completion-type --content-id --course-id --external-url --indent --min-score --module-id --new-tab --page-url --title --type
+modules items delete: --course-id --force --module-id
+modules items done: --course-id --module-id
+modules items get: --course-id --include --module-id
+modules items list: --course-id --include --module-id --search --student-id
+modules items update: --completion-type --course-id --indent --min-score --module-id --move-to-module --new-tab --position --published --title
+modules items:
+modules list: --course-id --include --search --student-id
+modules publish: --course-id
+modules relock: --course-id
+modules unpublish: --course-id
+modules update: --course-id --name --position --prerequisite-modules --publish-final-grade --published --require-sequential-progress --unlock-at
+modules:
+observees get: --observee-id --user-id
+observees list: --user-id
+observees observers list: --user-id
+observees observers:
+observees remove: --observee-id --user-id
+observees:
+outcomes alignments: --course-id
+outcomes create: --account-id --calculation-int --calculation-method --course-id --description --display-name --group-id --mastery-points --title
+outcomes get:
+outcomes groups get: --account-id --course-id
+outcomes groups list: --account-id --course-id
+outcomes groups:
+outcomes link: --account-id --course-id --group-id
+outcomes list: --account-id --course-id --group-id
+outcomes results: --course-id --include --include-hidden --outcome-ids --user-ids
+outcomes unlink: --account-id --course-id --force --group-id
+outcomes update: --calculation-int --calculation-method --description --display-name --mastery-points --title
+outcomes:
+overrides create: --assignment-id --course-id --due-at --group-id --lock-at --section-id --student-ids --title --unlock-at
+overrides delete: --assignment-id --course-id --force
+overrides get: --assignment-id --course-id
+overrides list: --assignment-id --course-id
+overrides update: --assignment-id --course-id --due-at --lock-at --student-ids --title --unlock-at
+overrides:
+pages create: --body --course-id --editing-roles --front-page --group-id --notify --publish-at --published --title
+pages delete: --course-id --force --group-id
+pages duplicate: --course-id
+pages front: --course-id --group-id
+pages get: --course-id --group-id
+pages list: --course-id --group-id --include --order --published --search --sort
+pages revert: --course-id --group-id
+pages revisions: --course-id --group-id
+pages update: --body --course-id --editing-roles --front-page --group-id --notify --publish-at --published --title
+pages:
+peer-reviews [pr]:
+peer-reviews create: --assignment-id --course-id --submission-id --user-id
+peer-reviews delete: --assignment-id --course-id --force --submission-id --user-id
+peer-reviews list: --assignment-id --course-id --include
+planner complete:
+planner dismiss:
+planner items: --context --course-id --end-date --filter --start-date
+planner notes create: --course-id --details --title --todo-date
+planner notes delete: --force
+planner notes get:
+planner notes list: --course-id --end-date --start-date
+planner notes update: --course-id --details --title --todo-date
+planner notes:
+planner overrides: --type
+planner:
+polls choices create: --correct --poll-id --position --text
+polls choices delete: --force --poll-id
+polls choices get: --poll-id
+polls choices list: --poll-id
+polls choices update: --correct --poll-id --position --text
+polls choices:
+polls create: --description --question
+polls delete: --force
+polls get:
+polls list:
+polls sessions close: --poll-id
+polls sessions create: --course-id --poll-id --public-results --section-id
+polls sessions delete: --force --poll-id
+polls sessions get: --poll-id
+polls sessions list-closed:
+polls sessions list-opened:
+polls sessions list: --poll-id
+polls sessions open: --poll-id
+polls sessions update: --course-id --poll-id --public-results --section-id
+polls sessions:
+polls submissions create: --choice-id --poll-id --session-id
+polls submissions get: --poll-id --session-id
+polls submissions:
+polls update: --description --question
+polls:
+progress cancel: --force
+progress get:
+progress:
+quizzes [quiz]:
+quizzes assignment-overrides list: --course-id
+quizzes assignment-overrides set: --course-id --due-at --lock-at --quiz-id --section-id --unlock-at
+quizzes assignment-overrides:
+quizzes create: --access-code --anonymous --assignment-group-id --attempts --cant-go-back --course-id --description --due-at --hide-results --ip-filter --lock-at --one-at-a-time --published --quiz-type --scoring-policy --show-correct --shuffle-answers --time-limit --title --unlock-at
+quizzes delete: --course-id --force
+quizzes extensions create: --course-id --extend-from-now --extra-attempts --extra-time --manually-unlocked --quiz-id --user-id
+quizzes extensions:
+quizzes get: --course-id
+quizzes groups create: --course-id --name --pick-count --points --quiz-id
+quizzes groups delete: --course-id --force --quiz-id
+quizzes groups get: --course-id --quiz-id
+quizzes groups update: --course-id --name --pick-count --points --quiz-id
+quizzes groups:
+quizzes ip-filters list: --course-id --quiz-id
+quizzes ip-filters:
+quizzes list: --course-id --search
+quizzes questions [q]:
+quizzes questions create: --correct-comments --course-id --incorrect-comments --name --points --quiz-id --text --type
+quizzes questions delete: --course-id --force --quiz-id
+quizzes questions get: --course-id --quiz-id
+quizzes questions list: --course-id --quiz-id
+quizzes questions update: --answers-json --correct-comments --course-id --incorrect-comments --name --points --position --quiz-id --text --type
+quizzes reports create: --all-versions --course-id --quiz-id --report-type
+quizzes reports delete: --course-id --force --quiz-id
+quizzes reports get: --course-id --quiz-id
+quizzes reports list: --all-versions --course-id --quiz-id
+quizzes reports:
+quizzes statistics list: --course-id --quiz-id
+quizzes statistics:
+quizzes submissions [sub]:
+quizzes submissions create: --access-code --course-id --quiz-id
+quizzes submissions get: --course-id --quiz-id
+quizzes submissions list: --course-id --quiz-id
+quizzes submissions update: --attempt --course-id --fudge-points --question-comment --question-score --quiz-id
+quizzes update: --access-code --anonymous --assignment-group-id --attempts --cant-go-back --course-id --description --due-at --hide-results --ip-filter --lock-at --one-at-a-time --published --quiz-type --scoring-policy --show-correct --shuffle-answers --time-limit --title --unlock-at
+repl [shell]:
+roles activate: --account-id
+roles create: --account-id --base-type --label
+roles deactivate: --account-id
+roles get: --account-id
+roles list: --account-id --show-inherited --state
+roles update: --account-id --label
+roles:
+rubric-associations [rassoc]:
+rubric-associations assess: --artifact-id --assessment-type --course-id
+rubric-associations delete-assessment: --assessment-id --course-id
+rubric-associations delete: --course-id
+rubric-associations update: --course-id --purpose --purpose-type-id --rubric-id
+rubrics associate: --assignment-id --course-id --hide-points --hide-score-total --use-for-grading
+rubrics create: --course-id --free-form --hide-score-total --points --title
+rubrics delete: --course-id --force
+rubrics get: --account-id --course-id --include
+rubrics list: --account-id --course-id --include
+rubrics update: --course-id --free-form --hide-score-total --points --title
+rubrics:
+sections create: --course-id --end-at --integration-id --name --restrict-dates --sis-section-id --start-at
+sections crosslist: --new-course-id --override-sis-stickiness
+sections delete: --force
+sections get: --include
+sections list: --course-id --include
+sections uncrosslist: --override-sis-stickiness
+sections update: --end-at --integration-id --name --override-sis-stickiness --restrict-dates --sis-section-id --start-at
+sections:
+sis-imports [sis]:
+sis-imports abort: --account-id
+sis-imports create: --account-id --add-sis-stickiness --batch-mode --batch-mode-term-id --change-threshold --clear-sis-stickiness --diffing-data-set-identifier --diffing-remaster-data-set --extension --file --import-type --override-sis-stickiness
+sis-imports errors: --account-id
+sis-imports get: --account-id
+sis-imports list: --account-id --created-before --created-since --workflow-state
+sis-imports restore: --account-id --batch-mode
+skills install: --agent --dir --global
+skills path: --agent --global
+skills print:
+skills:
+submissions add-comment: --assignment-id --course-id --group --text --user-id
+submissions bulk-grade: --course-id --csv --csv-file --dry-run
+submissions comments: --assignment-id --course-id --user-id
+submissions delete-comment: --assignment-id --comment-id --course-id --force --user-id
+submissions get: --assignment-id --course-id --include --user-id
+submissions grade: --assignment-id --comment --course-id --excuse --posted-grade --score --user-id
+submissions list: --assignment-id --course-id --graded-since --include --workflow-state
+submissions:
+sync assignments: --interactive
+sync course: --interactive
+sync:
+telemetry clear:
+telemetry disable:
+telemetry enable:
+telemetry show:
+telemetry status:
+telemetry:
+temporary-enrollment-pairings create: --enrollment-state --role-id
+temporary-enrollment-pairings delete:
+temporary-enrollment-pairings get:
+temporary-enrollment-pairings list:
+temporary-enrollment-pairings:
+update check:
+update disable:
+update enable: --interval
+update status:
+update:
+user-features delete-flag: --feature --user-id
+user-features get-flag: --feature --user-id
+user-features list-enabled: --user-id
+user-features list: --user-id
+user-features set-flag: --feature --state --user-id
+user-features:
+users activity-stream:
+users courses:
+users create: --account-id --email --json --json-file --locale --login-id --name --password --short-name --sis-user-id --skip-confirmation --skip-registration --sortable-name --stdin --timezone
+users get: --include
+users list: --account-id --course-id --enrollment-state --enrollment-type --include --search
+users logins:
+users me:
+users merge:
+users missing-submissions:
+users page-views:
+users profile:
+users search:
+users settings:
+users split:
+users todo:
+users upcoming-events:
+users update-settings: --collapse-global-nav --manual-mark-as-read
+users update: --email --json --locale --name --short-name --sortable-name --stdin --timezone
+users:
+version:
+webhook events:
+webhook listen: --addr --canvas-data-services --events --jwks-url --log --secret
+webhook:

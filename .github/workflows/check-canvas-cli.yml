@@ -1,0 +1,41 @@
+# Fails when the newest canvas-cli release adds, drops or renames a command,
+# alias or flag, so that someone reads the change for student records before
+# anyone upgrades. canvas/README.md, "canvas-cli commands", says what to do then.
+# It builds canvas-cli to list its commands. It runs none of them, and has no Canvas token.
+name: Check canvas-cli commands
+
+on:
+  schedule:
+    - cron: "17 14 * * 1" # Mondays
+  pull_request:
+    paths:
+      - canvas/canvas_cli/**
+      - .github/workflows/check-canvas-cli.yml
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: List the newest release's commands
+        working-directory: canvas/canvas_cli
+        run: |
+          go get github.com/jjuanrivvera/canvas-cli@latest
+          go mod tidy
+          go list -m github.com/jjuanrivvera/canvas-cli | tee -a "$GITHUB_STEP_SUMMARY"
+          go run . > newest.txt
+      - name: Compare with the list we have read
+        working-directory: canvas/canvas_cli
+        run: |
+          if ! diff commands.txt newest.txt; then
+            echo "::error::canvas-cli's commands changed. Follow 'canvas-cli commands' in canvas/README.md."
+            exit 1
+          fi

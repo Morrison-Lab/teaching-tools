@@ -34,6 +34,7 @@ and `upload_module_files.py` refuses a PDF whose path mentions "solution" unless
 ## CI
 
 `tests.yml` runs every test.
+`check-canvas-cli.yml` fails when a new `canvas-cli` release changes its commands ([`canvas/README.md`](canvas/README.md#canvas-cli-commands) says what to do then).
 The rest are thin callers of reusable workflows in
 [`Morrison-Lab/gha`](https://github.com/Morrison-Lab/gha), pinned at `@v3`: `claude-review.yml` (automated PR review), `claude-bot.yml`
 (`@claude` mentions), `check-secrets.yml` (gitleaks over the full history),
@@ -45,6 +46,7 @@ configured by `.github/zizmor.yml`), `check-caller-permissions.yml`, and the war
 The WWU course explorer moved to [`Morrison-Lab/swc`](https://github.com/Morrison-Lab/swc).
 
 `.claude/settings.json` enables the lab's `ai-config` plugin for Claude Code sessions here.
+It refuses the `canvas-cli` commands that read student records (`canvas/deny_list.py` writes those rules).
 It also allows `canvas/upload_module_files.py`, so uploads that Ezra's deliverable asks already cover do not wait for a typed "go".
 A project-level rule applies only when the session's working directory is this checkout,
 so start a Canvas upload session here (on cf463-02, `/home/morri313/Documents/GitHub/teaching-tools`)

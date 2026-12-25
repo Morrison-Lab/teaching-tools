@@ -44,7 +44,7 @@ Those the [main README](../README.md#scripts) lists read the token from the macO
 ## canvas-cli (jjuanrivvera/canvas-cli)
 
 Go CLI, MIT, about 80% of the documented API across 93 command groups, plus an `api` passthrough, an MCP server mode (`canvas mcp claude enable`), and a bundled agent skill.
-v1.14.0 released 2026-09-18.
+Its commands were last read at v1.15.12 (released 2026-12-19).
 
 - Install: `brew tap jjuanrivvera/canvas-cli && brew trust jjuanrivvera/canvas-cli && brew install canvas-cli`.
   It ships as a **cask**, and Homebrew 6.x's tap-trust gate refuses anything from a third-party tap until `brew trust` has run.
@@ -98,32 +98,44 @@ or that scopes a request to one student (`--student-id`, `--student-ids`, `--use
 as in `canvas sections list --include students` or `canvas modules list --student-id <id>`.
 The same goes for `include[]`, `student_id`, and `user_id` parameters in a raw API call.
 
-In `canvas-cli` 1.14.0, the commands that read student records are:
+### canvas-cli commands
 
-- whole command groups: `users`, `enrollments`, `submissions`, `grades`, `analytics`,
-  `account-analytics`, `account-reports`, `audit`, `history`, `conversations`, `comm-messages`,
-  `comm-channels`, `observees`, `temporary-enrollment-pairings`, `eportfolios`, `course-extensions`,
-  `peer-reviews`, `overrides`, `account-logins`;
-- subcommands: `quizzes submissions`, `quizzes reports`, `quizzes statistics`, `quizzes extensions`,
-  `discussions entries`, `discussions entry-list`, `discussions replies`, `discussions view`,
-  `groups members`, `groups memberships`, `groups users`, `groups activity-stream`,
-  `polls submissions`, `outcomes results`, `collaborations members`, `quizzes assignment-overrides`,
-  `live-assessments results`, `appointment-groups users`, `groups assignment-override`;
-- `canvas mcp`, whose server mode exposes all of the above as tools.
-
-This list reflects 1.14.0; re-check it against `canvas --help` after an upgrade.
+[`student_records.csv`](student_records.csv) lists the `canvas-cli` commands and flags that read student records, and what each exposes.
+Never run a command it lists, under any of its aliases (`canvas quiz sub` is `canvas quizzes submissions`).
+The list was read against version 1.15.12 on 2026-12-24, from the program's help text and source.
 
 `canvas agent guard` gates writes, not reads, so it does not enforce this.
-A course repo can back the rule with a Claude Code `permissions.deny` entry per command, such as `Bash(canvas submissions:*)`,
-one for each command in the list above.
-That is a backstop only.
+A repository with Canvas access can have Claude Code refuse the listed commands, through `permissions.deny` in its `.claude/settings.json`:
+
+```sh
+python3 canvas/deny_list.py ../mlg/.claude/settings.json          # lists the missing rules, and fails if there are any
+python3 canvas/deny_list.py ../mlg/.claude/settings.json --write  # adds them
+```
+
+The rules also refuse a flag before the last word of a command, as in `canvas --output json courses list` or `canvas quizzes --help`,
+because it would get past the others.
+Put flags last, and ask for help with `canvas help quizzes`.
+A few harmless uses are refused too, such as `--include total_students`.
+
+They are a backstop only.
+They do not cover `canvas api`, a script or `sh -c` that calls `canvas`, its full path, or another agent.
+Nor do they cover calendar events, which are course content unless the course uses appointment groups:
+then an event can name the students who signed up, so do not read them.
 Denying `canvas mcp` stops starting the server from Bash,
 but not a server already registered with an MCP host (`canvas mcp claude enable`), whose tools are called directly;
 do not register it for a course.
-Each entry matches a command only when it starts with that literal prefix,
-so a global flag placed before the subcommand (`canvas --output json users list`) is not caught,
-nor is a student-data or student-scoping flag on a command the list does not name,
-and neither is `canvas api` or another agent.
+
+Every Monday, [`check-canvas-cli.yml`](../.github/workflows/check-canvas-cli.yml) compares the newest release's commands, aliases and flags
+with [`canvas_cli/commands.txt`](canvas_cli/commands.txt), and fails if they differ.
+Then, before upgrading:
+
+1. Read the help text of what changed, and the values `--include` takes, which the comparison does not see.
+   Never run a command on a real course to see what it returns.
+2. Add each new command or flag that exposes student records to `student_records.csv`.
+3. Update `commands.txt`, and the version and date above:
+   `cd canvas/canvas_cli && go get github.com/jjuanrivvera/canvas-cli@latest && go mod tidy && go run . > commands.txt`.
+   Do not commit the changes to `go.mod`, or `go.sum`.
+4. Run `deny_list.py --write` on each repository with Canvas access.
 
 ## License
 

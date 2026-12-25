@@ -1,0 +1,75 @@
+kind,name,exposes
+command,users,"names, logins, profiles, page views and missing work"
+command,enrollments,the roster and grades
+command,submissions,"submitted work, grades and comments"
+command,grades,"grade history and custom gradebook columns"
+command,analytics,each student's activity and grades
+command,account-analytics,grades and activity across an account
+command,account-reports,"exports that can hold rosters, grades and logins"
+command,account-logins,logins
+command,audit,"grade changes and sign-ins, by person"
+command,history,a user's recent page views
+command,conversations,messages with students
+command,comm-messages,messages Canvas sent to a user
+command,comm-channels,a user's e-mail addresses and phones
+command,observees,who observes which student
+command,temporary-enrollment-pairings,enrollments
+command,eportfolios,students' work
+command,course-extensions,the students given an extension
+command,peer-reviews,"reviewers, authors and comments"
+command,overrides,the students an exception names
+command,sis-imports,rows of student information system files
+command,quizzes submissions,quiz attempts and scores
+command,quizzes reports,every student's answers
+command,quizzes statistics,answers with the students who gave them
+command,quizzes extensions,the students given extra time or attempts
+command,quizzes assignment-overrides,the students an exception names
+command,discussions list,"topics, which students can write, with their authors"
+command,discussions get,"topics, which students can write, with their authors"
+command,discussions entries,posts by students
+command,discussions entry-list,posts by students
+command,discussions replies,posts by students
+command,discussions view,posts by students
+command,groups members,group rosters
+command,groups memberships,group rosters
+command,groups users,group rosters
+command,groups activity-stream,what group members did
+command,groups assignment-override,the group an exception names
+command,groups categories users,rosters of every group in a set
+command,groups categories export,rosters of every group in a set
+command,groups categories assign-members,rosters of every group in a set
+command,groups invite,group rosters
+command,groups content-exports,students' work in a group
+command,groups collaborations,who takes part
+command,groups conferences,who was invited and who attended
+command,conferences,who was invited and who attended
+command,collaborations,who takes part
+command,polls submissions,each student's vote
+command,polls sessions,each student's vote
+command,calendar reserve,who signed up
+command,outcomes results,each student's outcome scores
+command,live-assessments results,each student's result
+command,appointment-groups users,who signed up
+command,course-settings recent-students,students and when they last signed in
+command,course-settings effective-due-dates,"each student's due dates, by student ID"
+command,rubric-associations assess,a student's rubric scores
+command,rubric-associations delete-assessment,a student's rubric scores
+command,webhook listen,"live events, submissions and grades among them"
+command,mcp,every command above as a tool
+command,repl,every command above without the word `canvas`
+command,alias set,a new name for any command above
+command,context set user,"a default user for later commands"
+flag,--as-user,what another person sees
+flag,--student-id,one student's records (also --student-ids)
+flag,--user-id,one person's records (also --user-ids)
+flag,--group-id,students' work in a group
+flag,--context*user_,one person's calendar
+flag,--include*user,"rosters, observed students and file owners (also --include-users)"
+flag,--include*student,the roster
+flag,--include*enrollment,the roster
+flag,--include*submission,submitted work and grades
+flag,--include*assessment,rubric scores
+flag,--include*overrides,the students an exception names
+flag,--include*assignment_visibility,which students see an assignment
+flag,--include*child_events,who signed up
+flag,--include*reserved_times,who signed up
