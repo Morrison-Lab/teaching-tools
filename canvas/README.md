@@ -31,8 +31,7 @@ for example in a `CANVAS.md` there.
 Never use the instructor's logged-in browser session, for example through Claude in Chrome.
 Canvas does accept its cookie for API calls, so this looks like a way in when no token works,
 but it carries the instructor's full access, student records included, with nothing to refuse a request.
-Ezra ruled it out on 2026-10-22: "Never use Chrome or Claude in Chrome"
-([canvas#13](https://github.com/Morrison-Lab/canvas/issues/13)).
+Ezra ruled it out on 2026-10-22: "Never use Chrome or Claude in Chrome".
 
 - **Do:** find the course ID with `GET /api/v1/courses?enrollment_type=teacher`, and record it in the course repo.
 - **Don't:** copy the session cookie out of the browser into a CLI, env var, or file --- that is handling a credential.
