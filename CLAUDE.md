@@ -3,7 +3,7 @@
 Read [AGENTS.md](AGENTS.md) before running anything here.
 In particular, never run `studentwork.py`: it downloads student submissions (FERPA).
 
-Run every test with `python3 -m pytest canvas/tests` after `pip install -r requirements.txt`.
+Run every test with `python3 -m pytest canvas/tests tests` after `pip install -r requirements.txt`.
 [`README.md`](README.md) says what each script does.
 
 The scripts share [`canvas/_common.py`](canvas/_common.py): the token lookup, folder lookup, and `connect()`,
@@ -35,10 +35,10 @@ and `upload_module_files.py` refuses a PDF whose path mentions "solution" unless
 
 `tests.yml` runs every test.
 The rest are thin callers of reusable workflows in
-[`Morrison-Lab/gha`](https://github.com/Morrison-Lab/gha), pinned at `@v2`: `claude-review.yml` (automated PR review), `claude-bot.yml`
+[`Morrison-Lab/gha`](https://github.com/Morrison-Lab/gha), pinned at `@v3`: `claude-review.yml` (automated PR review), `claude-bot.yml`
 (`@claude` mentions), `check-secrets.yml` (gitleaks over the full history),
 `check-typos.yml`, `check-junk-files.yml`, `lint-workflows.yml` (actionlint and zizmor,
-configured by `.github/zizmor.yml`), and the warn-only `check-new-line-breaks.yml` and
+configured by `.github/zizmor.yml`), `check-caller-permissions.yml`, and the warn-only `check-new-line-breaks.yml` and
 `check-ai-tells.yml`.
 `.github/dependabot.yml` keeps the action and `requirements.txt` pins current.
 

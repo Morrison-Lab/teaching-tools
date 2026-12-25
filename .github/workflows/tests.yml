@@ -1,5 +1,5 @@
-# Runs every test in canvas/tests. They use a stand-in for Canvas and make no
-# network calls.
+# Runs every test in canvas/tests and tests. They use a stand-in for Canvas,
+# make no network calls, and never import studentwork.py.
 name: Tests
 
 on:
@@ -25,4 +25,4 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -r requirements.txt
-      - run: python -m pytest canvas/tests
+      - run: python -m pytest canvas/tests tests

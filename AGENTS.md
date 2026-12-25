@@ -11,6 +11,10 @@ No LLM account we use is approved for that data.
   enrollments, quiz responses or messages.
   Today that means [`studentwork.py`](studentwork.py).
   Only the instructor runs it, by hand.
+  It refuses to start under Claude Code or without a terminal, and to save inside a git repository
+  ([`studentwork_args.py`](studentwork_args.py), which is safe to import and test).
+  Those checks and the deny rules in `.claude/settings.json` are a backstop:
+  another agent may pass them, and is still forbidden to run it.
 - Never read the output of such a script, or open the files it downloads.
 - A new script that reads student records starts with a comment saying so,
   as `studentwork.py` does, and is added to the list above.
