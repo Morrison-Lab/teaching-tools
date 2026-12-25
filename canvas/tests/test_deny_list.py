@@ -2,6 +2,7 @@
 
 import csv
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -29,7 +30,7 @@ def test_every_command_about_people_is_listed():
     """Names that announce student data; the rest were read by hand."""
     listed = [c.split() for c in rows("command")]
     people = {"users", "students", "recent-students", "members", "memberships", "enrollments",
-              "submissions", "grades", "statistics", "results", "extensions", "logins", "conferences"}
+              "submissions", "sessions", "grades", "statistics", "results", "extensions", "logins", "conferences"}
     unlisted = [c for c in deny_list.read_commands() if people & set(c.split())
                 and not any(c.split()[:len(w)] == w for w in listed)]
     assert unlisted == []
@@ -39,6 +40,29 @@ def test_aliases_are_refused_too():
     rules = deny_list.deny_rules()
     for name in ("quizzes submissions", "quiz submissions", "quizzes sub", "quiz sub", "pr", "shell"):
         assert f"Bash(canvas {name}:*)" in rules
+
+
+@pytest.mark.parametrize("command, refused", [
+    ("canvas users list", True),
+    ("canvas --quiet users list", True),
+    ("canvas quiz -o json sub list", True),
+    ("canvas groups categories --quiet users 5", True),
+    ("canvas files list --group-id 3", True),
+    ("canvas calendar list --context course_1", False),
+    ("canvas pages list --course-id 1 --output json", False),
+    ("canvas quizzes list --course-id 1", False),
+    ("canvas assignments get 5 --course-id 1", False),
+    ("canvas files list --course-id 1", False),
+])
+def test_which_commands_are_refused(command, refused):
+    """Matches the way code.claude.com/docs/en/permissions describes: `*` is
+    any text, and a trailing `:*` or ` *` also matches nothing."""
+    def pattern(rule):
+        body = deny_list.same(rule)[len("Bash("):-1]
+        end = "( .*)?" if body.endswith(" *") else ""
+        body = body.removesuffix(" *")
+        return ".*".join(map(re.escape, body.split("*"))) + end
+    assert any(re.fullmatch(pattern(r), command) for r in deny_list.deny_rules()) == refused
 
 
 @pytest.fixture

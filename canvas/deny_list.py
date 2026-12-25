@@ -21,11 +21,6 @@ HERE = Path(__file__).resolve().parent
 RECORDS = HERE / "student_records.csv"
 COMMANDS = HERE / "canvas_cli" / "commands.txt"
 
-# A global flag before the command (`canvas --quiet users list`) would get
-# past every rule that starts with the command's name.
-LEADING_FLAG = "Bash(canvas -*)"
-
-
 def read_commands(path=COMMANDS):
     """canvas-cli's commands: full name -> aliases of its last word."""
     out = {}
@@ -44,15 +39,25 @@ def spellings(name, commands):
 
 
 def deny_rules():
+    """The rules, in the list's order.
+
+    canvas-cli accepts a flag between any two words of a command (`canvas
+    --quiet users list`, `canvas quizzes -o json submissions list`), which
+    would get past a rule for the words alone. So a flag is refused wherever
+    the next word could complete a listed command.
+    """
     commands = read_commands()
-    rules = [LEADING_FLAG]
+    rules = ["Bash(canvas -*)"]
     with RECORDS.open(newline="") as f:
         for row in csv.DictReader(f):
             if row["kind"] == "command":
+                words = row["name"].split()
+                for n in range(1, len(words)):
+                    rules += [f"Bash(canvas {s} -*)" for s in spellings(" ".join(words[:n]), commands)]
                 rules += [f"Bash(canvas {s}:*)" for s in spellings(row["name"], commands)]
             else:
                 rules.append(f"Bash(canvas *{row['name']}*)")
-    return rules
+    return list(dict.fromkeys(rules))
 
 
 def same(rule):

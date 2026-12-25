@@ -113,11 +113,15 @@ python3 canvas/deny_list.py ../mlg/.claude/settings.json          # lists the mi
 python3 canvas/deny_list.py ../mlg/.claude/settings.json --write  # adds them
 ```
 
-The rules also refuse a global flag before the command, as in `canvas --output json courses list`, because it would get past the others.
-Put the flag last, and use `canvas help` for `canvas --help`.
+The rules also refuse a flag before the last word of a command, as in `canvas --output json courses list` or `canvas quizzes --help`,
+because it would get past the others.
+Put flags last, and ask for help with `canvas help quizzes`.
+A few harmless uses are refused too, such as `--include total_students`.
 
 They are a backstop only.
-They do not cover `canvas api`, a script that calls `canvas`, or another agent.
+They do not cover `canvas api`, a script or `sh -c` that calls `canvas`, its full path, or another agent.
+Nor do they cover calendar events, which are course content unless the course uses appointment groups:
+then an event can name the students who signed up, so do not read them.
 Denying `canvas mcp` stops starting the server from Bash,
 but not a server already registered with an MCP host (`canvas mcp claude enable`), whose tools are called directly;
 do not register it for a course.
@@ -126,7 +130,7 @@ Every Monday, [`check-canvas-cli.yml`](../.github/workflows/check-canvas-cli.yml
 with [`canvas_cli/commands.txt`](canvas_cli/commands.txt), and fails if they differ.
 Then, before upgrading:
 
-1. Read the help text of what changed.
+1. Read the help text of what changed, and the values `--include` takes, which the comparison does not see.
    Never run a command on a real course to see what it returns.
 2. Add each new command or flag that exposes student records to `student_records.csv`.
 3. Update `commands.txt`, and the version and date above:
