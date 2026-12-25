@@ -2,6 +2,7 @@
 # requires-python = ">=3.9"
 # dependencies = [
 #     "canvasapi",
+#     "keyring; sys_platform != 'darwin'",
 #     "pyyaml",
 # ]
 # ///
@@ -30,20 +31,21 @@ to the course's root.
 An answer-key PDF (one whose path mentions "solution") is refused unless its
 same-stem .html, the self-contained render, is passed too.
 
-Token: the CANVAS_TOKEN environment variable if set, otherwise the macOS
-keychain item named by --keychain-service (default `canvas-token`). The
-token is never printed.
+Token: the item named by --keychain-service (default `canvas-token`) in the
+macOS keychain, or in the system keyring elsewhere; the CANVAS_TOKEN
+environment variable, if set, comes first. The token is never printed.
 
 Student records: this script calls only the course, folder, file and module
 endpoints, never with an include[] parameter, so it reads no roster,
-submission or grade.
+submission or grade. The client from _common.py refuses any other request,
+and any write without --apply.
 """
 
 import argparse
 import sys
 from pathlib import Path
 
-from sync_assignments import find_folder, get_token
+from _common import connect, find_folder
 
 
 def parse_file_args(specs):
@@ -139,9 +141,7 @@ def main(argv=None):
     if missing:
         sys.exit("Files not found:\n  " + "\n  ".join(missing))
 
-    from canvasapi import Canvas
-
-    canvas = Canvas(args.url, get_token(args.keychain_service))
+    canvas = connect(args.url, args.keychain_service, write=args.apply)
     course = canvas.get_course(args.course_id)
     module = course.get_module(args.module_id)
     print(f"Course: {course.name} ({course.id}); module: {module.name} ({module.id})\n")

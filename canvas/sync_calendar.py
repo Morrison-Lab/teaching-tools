@@ -2,6 +2,7 @@
 # requires-python = ">=3.9"
 # dependencies = [
 #     "canvasapi",
+#     "keyring; sys_platform != 'darwin'",
 #     "pyyaml",
 # ]
 # ///
@@ -51,21 +52,20 @@ keyed list with `dates_from:` (a path relative to this file, or an https URL;
 see course_dates.py) and write `date: "{{date.add-deadline}}"`. An unknown key
 stops the run.
 
-Token: the CANVAS_TOKEN environment variable if set, otherwise the macOS
-keychain item named by --keychain-service (default `canvas-token`). The
-token is never printed.
+Token: the item named by --keychain-service (default `canvas-token`) in the
+macOS keychain, or in the system keyring elsewhere; the CANVAS_TOKEN
+environment variable, if set, comes first. The token is never printed.
 
 Student records: this script calls only the calendar-event endpoints, with no
 include[], student_id or user_id parameter, so it reads no roster, submission
-or grade. Keep it that way: those are FERPA education records, and must not
-be pulled at all.
+or grade. The client from _common.py refuses any other request, and any write
+without --apply. Keep it that way: those are FERPA education records, and
+must not be pulled at all.
 """
 
 import argparse
 import datetime as dt
-import os
 import re
-import subprocess
 import sys
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -73,6 +73,7 @@ from zoneinfo import ZoneInfo
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _common import connect  # noqa: E402
 from course_dates import fill_dates, load_dates  # noqa: E402
 
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -222,22 +223,6 @@ def apply(canvas, course_id, steps, events):
             events[key].delete()
 
 
-def get_token(service):
-    token = os.environ.get("CANVAS_TOKEN")
-    if token:
-        return token.strip()
-    if sys.platform != "darwin":
-        sys.exit("Set CANVAS_TOKEN, or run on a Mac with the token in the keychain.")
-    result = subprocess.run(
-        ["security", "find-generic-password", "-s", service, "-w"],
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        sys.exit(f"No keychain item named {service!r}; see the docstring.")
-    return result.stdout.strip()
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("events", help="the course's calendar events YAML file")
@@ -247,10 +232,8 @@ def main(argv=None):
     parser.add_argument("--keychain-service", default="canvas-token")
     args = parser.parse_args(argv)
 
-    from canvasapi import Canvas
-
     config, wanted = wanted_events(args.events)
-    canvas = Canvas(config["url"], get_token(args.keychain_service))
+    canvas = connect(config["url"], args.keychain_service, write=args.apply)
     for course_id in course_ids(config):
         print(f"Course {course_id}:")
         events = existing_events(canvas, course_id, wanted)

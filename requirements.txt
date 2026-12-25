@@ -1,0 +1,5 @@
+# For running the scripts without uv, and for the tests. Dependabot keeps these current.
+canvasapi==3.7.0
+keyring==25.7.0
+pytest==9.2.0
+PyYAML==6.0.5

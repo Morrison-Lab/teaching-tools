@@ -1,4 +1,4 @@
-# Keep pinned GitHub Actions current. Ported from d-morrison/rme, minus its
+# Keep pinned GitHub Actions and requirements.txt current. Ported from d-morrison/rme, minus its
 # `gitsubmodule` entry: this repository has no submodules.
 #
 # Dependabot scans .github/workflows/ and opens a PR when a newer release of a
@@ -15,5 +15,13 @@ updates:
     # Wait before adopting a new release, so a compromised or broken one is
     # not pulled in the hour it ships. `default-days` only: the semver-*
     # variants are rejected for this ecosystem.
+    cooldown:
+      default-days: 7
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore(deps)"
     cooldown:
       default-days: 7
