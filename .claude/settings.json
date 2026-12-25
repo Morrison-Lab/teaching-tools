@@ -19,10 +19,12 @@
       "Bash(uv run /Users/ezramorrison/Documents/GitHub/teaching-tools/canvas/upload_module_files.py:*)"
     ],
     "deny": [
-      "Bash(python studentwork.py:*)",
-      "Bash(python3 studentwork.py:*)",
-      "Bash(uv run studentwork.py:*)",
-      "Bash(./studentwork.py:*)"
+      "Bash(*python* *studentwork.py*)",
+      "Bash(*uv run* *studentwork.py*)",
+      "Bash(*python* -m studentwork)",
+      "Bash(*python* -m studentwork *)",
+      "Bash(./studentwork.py*)",
+      "Bash(/*/studentwork.py*)"
     ]
   }
 }

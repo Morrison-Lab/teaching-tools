@@ -3,69 +3,39 @@
 # Only the instructor runs it, by hand. See AGENTS.md.
 
 # /// script
-# requires-python = ">=3.8"
+# requires-python = ">=3.9"
 # dependencies = [
 #     "canvasapi",
+#     "keyring; sys_platform != 'darwin'",
 # ]
 # ///
 # -*- coding: utf-8 -*-
 """
-This script uses the canvasapi library to connect to a Canvas instance,
-retrieve submissions for specified assignments, and download three sample
-submissions based on score quantiles: the highest score, the median score,
-and the lowest score.
+Downloads three graded example submissions of each named assignment, with
+their comments: one each near the bottom, the middle and the top of the scores
+(PERCENTILES in studentwork_args.py).
 
-Config:
+Usage, by the instructor, in a terminal:
 
-Fill in the configuration variables below:
-- API_URL: The base URL of your Canvas instance (e.g., "https://yourschool.instructure.com").
-- API_KEY: Your Canvas API access token.
-- COURSE_ID: The numerical ID of the course you want to access.
-- DOWNLOAD_DIR: The destination download directory
-- ASSIGNMENT_NAMES: A list of assignment names to process.
+    uv run studentwork.py https://yourschool.instructure.com COURSE_ID FOLDER "Homework 1" ...
 
-Setup:
-
-Either install the canvasapi module and run this with python as usual, or use uv:
-0.  Install uv - see https://docs.astral.sh/uv/getting-started/installation/
-1.  Run: 
-      uv run studentwork.py
+FOLDER must be outside every git repository; the script refuses to start
+otherwise. The Canvas token comes from the keychain or keyring, as for the
+scripts in canvas/ (see canvas/_common.py). `--help` lists the options.
 """
 import os
+import sys
+from pathlib import Path
+
 from canvasapi import Canvas
 from canvasapi.requester import Requester
 from canvasapi.file import File
 from canvasapi.exceptions import CanvasException, ResourceDoesNotExist, Unauthorized
 
-import pdb
+from studentwork_args import PERCENTILES, parse
 
-# --- START CONFIGURATION ---
-
-# Your Canvas instance URL
-API_URL = "https://wwu.instructure.com"
-
-# Your Canvas API Key (generate this from your user settings in Canvas)
-API_KEY = "1337" # <--- Replace with your api key
-
-# The ID of the course containing the assignments
-COURSE_ID = 1766660 # <--- Replace with your Course ID
-
-# The local directory where files will be saved
-DOWNLOAD_DIR = "" # <--- Replace with the path you want files saved to
-
-# A list of assignment names (not IDs) to process from the course
-ASSIGNMENT_NAMES = [] # <--- Replace with a list of assignment names
-
-# Percentiles to sample for submission examples
-# Format: {folder_name: percentile_value}
-# Percentile values should be between 0.0 and 1.0
-SUBMISSION_PERCENTILES = {
-    "Poor": 0.25,      # 25th percentile
-    "Average": 0.50,   # 50th percentile (median)
-    "Good": 0.95       # 95th percentile
-}
-
-# --- END CONFIGURATION ---
+sys.path.insert(0, str(Path(__file__).resolve().parent / "canvas"))
+from _common import get_token  # noqa: E402
 
 
 def sanitize_filename(name):
@@ -75,13 +45,15 @@ def sanitize_filename(name):
     return "".join(c for c in name if c.isalnum() or c in (' ', '.', '_')).rstrip()
 
 
-def download_submission_examples(canvas, course_id, assignment_names):
+def download_submission_examples(canvas, requester, course_id, download_dir, assignment_names):
     """
     Main function to process assignments and download submission examples.
 
     Args:
         canvas (Canvas): An initialized Canvas API object.
+        requester (Requester): Downloads the files attached to comments.
         course_id (int): The ID of the target course.
+        download_dir (Path): Where the examples are saved.
         assignment_names (list): A list of assignment names to process.
     """
     print(f"Starting submission download process for Course ID: {course_id}")
@@ -92,15 +64,15 @@ def download_submission_examples(canvas, course_id, assignment_names):
         print(f"Successfully connected to course: '{course.name}'")
 
         # Create the base download directory if it doesn't exist
-        if not os.path.exists(DOWNLOAD_DIR):
-            os.makedirs(DOWNLOAD_DIR)
-            print(f"Created base download directory: '{DOWNLOAD_DIR}'")
+        if not os.path.exists(download_dir):
+            os.makedirs(download_dir)
+            print(f"Created base download directory: '{download_dir}'")
 
     except Unauthorized:
-        print(f"Error: Unauthorized. Please check your API_KEY for Course ID {course_id}.")
+        print(f"Error: Unauthorized. Please check your Canvas token for Course ID {course_id}.")
         return
     except ResourceDoesNotExist:
-        print(f"Error: Course with ID {course_id} was not found. Please check your COURSE_ID.")
+        print(f"Error: Course with ID {course_id} was not found. Please check the course ID.")
         return
     except Exception as e:
         print(f"An unexpected error occurred while accessing the course: {e}")
@@ -132,9 +104,6 @@ def download_submission_examples(canvas, course_id, assignment_names):
 
     print(f"Found {len(assignments_to_process)} assignments to process")
 
-    # Requester for attachment files
-    requester = Requester(API_URL, API_KEY)
-    
     # Process each assignment found
     for assignment in assignments_to_process:
         print("\n" + "="*50)
@@ -154,9 +123,9 @@ def download_submission_examples(canvas, course_id, assignment_names):
                         hasattr(sub, 'attachments') and sub.attachments):
                     graded_submissions.append(sub)
 
-            if len(graded_submissions) < len(SUBMISSION_PERCENTILES):
+            if len(graded_submissions) < len(PERCENTILES):
                 print(f"Warning: Found only {len(graded_submissions)} graded submissions with files. "
-                      f"At least {len(SUBMISSION_PERCENTILES)} are required to select percentiles.")
+                      f"At least {len(PERCENTILES)} are required to select percentiles.")
                 print(f"Skipping download for assignment '{assignment.name}'.")
                 continue
 
@@ -167,7 +136,7 @@ def download_submission_examples(canvas, course_id, assignment_names):
             n = len(graded_submissions)
             quantile_submissions = {}
             
-            for label, percentile in SUBMISSION_PERCENTILES.items():
+            for label, percentile in PERCENTILES.items():
                 percentile_idx = max(0, int(n * percentile) - 1)
                 quantile_submissions[label] = graded_submissions[percentile_idx]
 
@@ -177,7 +146,7 @@ def download_submission_examples(canvas, course_id, assignment_names):
             for quantile_label, submission in quantile_submissions.items():
                 try:
                     # Create the quantile-specific directory
-                    quantile_dir = os.path.join(DOWNLOAD_DIR, quantile_label)
+                    quantile_dir = os.path.join(download_dir, quantile_label)
                     if not os.path.exists(quantile_dir):
                         os.makedirs(quantile_dir)
 
@@ -311,32 +280,27 @@ def download_submission_examples(canvas, course_id, assignment_names):
 
 def main():
     """
-    Initializes the Canvas API object and runs the main download logic.
+    Checks the arguments, connects to Canvas, and runs the download.
     """
-    if API_KEY == "YOUR_API_KEY" or COURSE_ID == 0 or not ASSIGNMENT_NAMES:
-        print("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
-        print("!!! PLEASE CONFIGURE THE SCRIPT BEFORE RUNNING              !!!")
-        print("!!! Set API_URL, API_KEY, COURSE_ID, and ASSIGNMENT_NAMES   !!!")
-        print("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
-        return
+    args = parse()   # stops here for an agent, or a folder in a git repository
+    token = get_token(args.keychain_service)
 
     try:
         # Initialize a new Canvas object
-        canvas = Canvas(API_URL, API_KEY)
-        # Verify that the API key is valid
+        canvas = Canvas(args.url, token)
+        # Verify that the token is valid
         canvas.get_current_user()
     except Unauthorized:
-        print("Error: The provided API_KEY is invalid or has expired. Please check your credentials.")
+        print("Error: The Canvas token is invalid or has expired.")
         return
     except Exception as e:
-        print(f"Error: Failed to connect to Canvas at {API_URL}. Please check the URL and your connection.")
+        print(f"Error: Failed to connect to Canvas at {args.url}. Please check the URL and your connection.")
         print(f"Details: {e}")
         return
 
-    # Run the main process
-    download_submission_examples(canvas, COURSE_ID, ASSIGNMENT_NAMES)
+    requester = Requester(args.url.rstrip("/"), token)
+    download_submission_examples(canvas, requester, args.course_id, args.folder, args.assignments)
 
 
 if __name__ == "__main__":
     main()
-

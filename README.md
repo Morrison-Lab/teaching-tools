@@ -90,7 +90,7 @@ Students see a change to a live course at once, so read the dry run first.
 ## Tests
 
 ```bash
-python3 -m pytest canvas/tests
+python3 -m pytest canvas/tests tests
 ```
 
 They use a stand-in for Canvas and make no network calls.
