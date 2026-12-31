@@ -94,6 +94,9 @@ def check_request(method, path, params=(), write=False):
         raise RefusedRequest(f"{method} {parts.path} would write to Canvas; this is a dry run")
 
 
+REQUEST_TIMEOUT = (10, 60)  # (connect, read) seconds for Canvas HTTP calls
+
+
 def connect(url, service="canvas-token", write=False):
     """A Canvas client for `url` that refuses what check_request() refuses.
 
@@ -118,7 +121,15 @@ def connect(url, service="canvas-token", write=False):
     # canvasapi has no public way to choose the requester. Every object it
     # returns shares this one, so replacing it covers them all.
     plain = canvas._Canvas__requester
-    canvas._Canvas__requester = GuardedRequester(plain.original_url, plain.access_token)
+    guarded = GuardedRequester(plain.original_url, plain.access_token)
+    original_request = guarded._session.request
+
+    def timed_request(method, target_url, **req_kwargs):
+        req_kwargs.setdefault("timeout", REQUEST_TIMEOUT)
+        return original_request(method, target_url, **req_kwargs)
+
+    guarded._session.request = timed_request
+    canvas._Canvas__requester = guarded
     return canvas
 
 

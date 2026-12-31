@@ -311,8 +311,9 @@ class Plan:
         print("  " + ", ".join(f"{n} {k}" for k, n in sorted(counts.items())))
 
     def apply(self):
-        for _, _, _, action in self.steps:
+        for kind, label, _, action in self.steps:
             if action is not None:
+                print(f"  apply   {kind:7} {label}", flush=True)
                 action()
 
 
