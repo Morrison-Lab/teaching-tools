@@ -266,6 +266,45 @@ class SetupTest(unittest.TestCase):
         self.assertIn(("missing", "assignment Quiz (made elsewhere; not created here)"), labels)
         self.assertIn(("skip", "item Week 1 / Quiz (no such assignment in Canvas yet)"), labels)
 
+    def test_new_items_follow_live_positions_when_they_have_gaps(self):
+        module = FakeModule(id=9, name="Week 1", position=1, created=[], items=[
+            Obj(title="Introduction", position=1, indent=0),
+            Obj(title="In class", position=10, indent=0),
+            Obj(title="Homework", position=11, indent=0),
+        ])
+        course = FakeCourse(modules=[module])
+        config = {"modules": [{"name": "Week 1", "items": [
+            {"type": "SubHeader", "title": "Introduction"},
+            {"type": "SubHeader", "title": "In class"},
+            {"type": "SubHeader", "title": "Exercise"},
+            {"type": "SubHeader", "title": "Discussion"},
+            {"type": "SubHeader", "title": "Homework"},
+            {"type": "SubHeader", "title": "Review"},
+        ]}]}
+        plan = sc.plan_course(course, config)
+        creates = [(label, fields["position"])
+                   for kind, label, fields, _ in plan.steps if kind == "create"]
+        self.assertEqual(creates, [
+            ("item Week 1 / Exercise", 11),
+            ("item Week 1 / Discussion", 12),
+            ("item Week 1 / Review", 14),
+        ])
+        plan.apply()
+        self.assertEqual([item["position"] for item in module.created], [11, 12, 14])
+        self.assertEqual(module.items[1].position, 10)
+
+    def test_skipped_items_do_not_consume_positions(self):
+        course = FakeCourse()
+        config = {"modules": [{"name": "Week 1", "items": [
+            {"type": "SubHeader", "title": "Introduction"},
+            {"type": "Assignment", "title": "Not created"},
+            {"type": "SubHeader", "title": "In class"},
+        ]}]}
+        plan = run(course, config)
+        self.assertEqual([item["position"] for item in course.modules[0].created], [1, 2])
+        self.assertIn(("skip", "item Week 1 / Not created (no such assignment in Canvas yet)"),
+                      [(kind, label) for kind, label, *_ in plan.steps])
+
     def test_external_url_in_other_module_not_doubled(self):
         other = FakeModule(id=9, name="Start Here", position=1, created=[], items=[
             Obj(title="Sets link", external_url="https://x/sets")])
