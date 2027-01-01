@@ -595,9 +595,22 @@ def plan_modules(plan, course, config, state):
                 plan.add("update", f"module {name}", {"position": position},
                          lambda o=old, p=position: o.edit(module={"position": p}))
         have = {it.title: it for it in items_by_module.get(name, [])}
-        for index, item in enumerate(module.get("items", []), start=1):
-            plan_item(plan, name, holder, have.get(item["title"]), item, index,
-                      urls_elsewhere, state)
+        positions = {title: getattr(it, "position", index)
+                     for index, (title, it) in enumerate(have.items(), start=1)}
+        next_position = 1
+        for item in module.get("items", []):
+            title = item["title"]
+            old_item = have.get(title)
+            created = plan_item(plan, name, holder, old_item, item, next_position,
+                                urls_elsewhere, state)
+            if old_item is not None:
+                # Anchor to Canvas's position, not the item's index in the file.
+                next_position = positions[title] + 1
+            elif created:
+                # Project the shift of later items caused by inserting here.
+                positions = {key: pos + (pos >= next_position)
+                             for key, pos in positions.items()}
+                next_position += 1
         for title in sorted(set(have) - {i["title"] for i in module.get("items", [])}):
             plan.add("extra", f"item {name} / {title}")
     for name in sorted(set(existing) - {m["name"] for m in wanted}):
@@ -617,16 +630,16 @@ def plan_item(plan, module_name, holder, old, item, position, urls_elsewhere, st
             changed["published"] = True
         if changed:
             plan.add("update", label, changed, lambda o=old, c=changed: o.edit(module_item=c))
-        return
+        return False
     if kind == "ExternalUrl" and item["url"] in urls_elsewhere \
             and urls_elsewhere[item["url"]] != module_name:
         plan.add("skip", f"{label} (already linked in {urls_elsewhere[item['url']]})")
-        return
+        return False
     if kind == "Assignment" and item["title"] not in state["assignment_ids"] \
             and not any(s[1] == f"assignment {item['title']}" and s[0] == "create"
                         for s in plan.steps):
         plan.add("skip", f"{label} (no such assignment in Canvas yet)")
-        return
+        return False
 
     def create():
         body = {"type": kind, "position": position, **want}
@@ -640,6 +653,7 @@ def plan_item(plan, module_name, holder, old, item, position, urls_elsewhere, st
                 getattr(made, "published", False) != bool(item.get("published", False)):
             made.edit(module_item={"published": bool(item.get("published", False))})
     plan.add("create", label, {"type": kind, "position": position}, create)
+    return True
 
 
 def plan_course(course, config):
