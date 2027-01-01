@@ -10,6 +10,7 @@ from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
+from urllib.parse import parse_qs
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import setup_course as sc  # noqa: E402
@@ -185,6 +186,39 @@ class SetupTest(unittest.TestCase):
     def test_unknown_var_refused(self):
         with self.assertRaises(ValueError):
             sc.substitute("{{nope}}", {})
+
+    def test_explicit_null_clears_assignment_dates_in_the_encoded_request(self):
+        from canvasapi.assignment import Assignment
+        from requests import Request
+
+        requester = FakeRequester()
+        old = Assignment(requester, {
+            "id": 5, "course_id": 1, "name": "Practice",
+            "unlock_at": "2027-01-10T12:00:00Z", "due_at": "2027-01-11T12:00:00Z",
+            "lock_at": "2027-01-12T12:00:00Z",
+        })
+        course = FakeCourse(assignments=[old], _requester=requester)
+        clear = {"due_at": None, "unlock_at": None, "lock_at": None}
+        config = {"courses": [{"id": 1}], "assignments": [{"name": "Practice", **clear}]}
+        _, resolved = next(sc.course_configs(config))
+        plan = sc.plan_course(course, resolved)
+        self.assertEqual(requester.calls, [])
+        self.assertEqual(plan.steps[0][2], clear)
+        plan.apply()
+
+        # Prepare the form without sending it. Requests drops fields whose value is None.
+        [(method, endpoint, body)] = requester.calls
+        self.assertEqual((method, endpoint), ("PUT", "courses/1/assignments/5"))
+        form = Request(method, "https://example.invalid/", data=body).prepare().body
+        values = parse_qs(form, keep_blank_values=True)
+        for field in clear:
+            self.assertEqual(values.get(f"assignment[{field}]"), [""])
+
+    def test_omitted_date_and_already_clear_date_need_no_edit(self):
+        old = FakeAssignment(id=5, name="Practice", due_at="2027-01-11T12:00:00Z", lock_at=None)
+        course = FakeCourse(assignments=[old])
+        run(course, {"assignments": [{"name": "Practice", "lock_at": None}]})
+        self.assertFalse(hasattr(old, "edits"))
 
     def test_item_naming_missing_assignment_refused(self):
         bad = {**CONFIG, "modules": [{"name": "W", "items": [

@@ -74,6 +74,8 @@ File:
       - name: Homework
         weight: 10
         rules: {drop_lowest: 1}        # optional
+    # Set due_at, unlock_at or lock_at to null to clear that date on the assignment.
+    # Omit the field to leave its stored date alone.
     assignments:                       # matched by name; only the fields given are synced
       - name: Lab 1
         group: Programming labs        # an assignment_groups name
@@ -420,6 +422,9 @@ def plan_groups(plan, course, config, state):
 def to_api(fields):
     out = {}
     for field, value in fields.items():
+        # Requests omits None from form data. An explicit null must reach Canvas as a blank.
+        if field in TIME_FIELDS and value is None:
+            value = ""
         out[field] = value.isoformat() if isinstance(value, dt.datetime) else value
     out["notify_of_update"] = False
     return out
