@@ -117,8 +117,11 @@ refuses any other request, and any write without --apply. Keep it that way: thos
 
 import argparse
 import datetime as dt
+import json
 import re
 import sys
+import tempfile
+from copy import deepcopy
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -297,17 +300,48 @@ def show(value):
 class Plan:
     def __init__(self):
         self.steps = []   # (kind, label, fields, action)
+        self.previous = {}  # step index -> previous values for an existing object
+        self.targets = {}   # step index -> Canvas object identifiers
 
-    def add(self, kind, label, fields=None, action=None):
+    def add(self, kind, label, fields=None, action=None, *, previous=None, target=None):
+        if previous is not None:
+            self.previous[len(self.steps)] = deepcopy(previous)
+        if target is not None:
+            self.targets[len(self.steps)] = target
         self.steps.append((kind, label, fields or {}, action))
+
+    def remember(self, fields, existing, *, previous=None, target=None):
+        before = {field: getattr(existing, field, None) for field in fields}
+        before.update(previous or {})
+        index = len(self.steps)
+        self.previous[index] = deepcopy(before)
+        if target is not None:
+            self.targets[index] = target
+
+    def update(self, label, fields, existing, action, *, previous=None, target=None):
+        self.remember(fields, existing, previous=previous, target=target)
+        self.add("update", label, fields, action)
+
+    def backup(self):
+        """Record planned writes, distinguishing new objects from existing ones."""
+        return [
+            {"kind": kind, "label": label, "target": self.targets.get(index),
+             "old": self.previous.get(index)}
+            for index, (kind, label, _, action) in enumerate(self.steps)
+            if action is not None
+        ]
 
     def report(self):
         counts = {}
-        for kind, label, fields, _ in self.steps:
+        for index, (kind, label, fields, _) in enumerate(self.steps):
             counts[kind] = counts.get(kind, 0) + 1
             print(f"  {kind:7} {label}")
             for field, value in fields.items():
-                print(f"          {field}: {show(value)}")
+                before = self.previous.get(index, {})
+                if field in before:
+                    print(f"          {field}: {show(before[field])} -> {show(value)}")
+                else:
+                    print(f"          {field}: {show(value)}")
         print("  " + ", ".join(f"{n} {k}" for k, n in sorted(counts.items())))
 
     def apply(self):
@@ -330,8 +364,9 @@ def plan_settings(plan, course, settings):
     if unknown:
         raise ValueError(f"settings this script does not know: {sorted(unknown)}")
     if changed:
-        plan.add("update", "course settings", changed,
-                 lambda: course.update(course=dict(changed)))
+        plan.update("course settings", changed, course,
+                    lambda: course.update(course=dict(changed)),
+                    target={"type": "course", "id": course.id})
 
 
 def plan_pages(plan, course, config, state):
@@ -365,13 +400,14 @@ def plan_pages(plan, course, config, state):
         if fields.get("published") and not getattr(old, "published", False):
             changed["published"] = True
         if changed:
-            plan.add("update", f"page {title}", changed,
-                     lambda o=old, c=changed: o.edit(wiki_page=c))
+            plan.update(f"page {title}", changed, old,
+                        lambda o=old, c=changed: o.edit(wiki_page=c),
+                        target={"type": "page", "url": old.url})
     for title in sorted(set(pages) - {p["title"] for p in wanted}):
         plan.add("extra", f"page {title}")
 
 
-def defer_rules(state, course, ids, name, rules):
+def defer_rules(state, course, ids, name, rules, old=None):
     """Queue a group's rules to be set after every assignment is in place.
 
     Canvas refuses a drop rule on a group with fewer assignments than it drops.
@@ -379,7 +415,9 @@ def defer_rules(state, course, ids, name, rules):
     def set_rules(name=name, rules=rules):
         course.get_assignment_group(ids[name]).edit(rules=rules)
     state.setdefault("late_steps", []).append(
-        (f"group {name} rules", {"rules": rules}, set_rules))
+        (f"group {name} rules", {"rules": rules}, set_rules,
+         None if old is None else {"rules": getattr(old, "rules", None)},
+         None if old is None else {"type": "assignment_group", "id": old.id}))
 
 
 def plan_groups(plan, course, config, state):
@@ -409,10 +447,11 @@ def plan_groups(plan, course, config, state):
             if not same(field, value, have):
                 changed[field] = value
         if "rules" in changed:
-            defer_rules(state, course, ids, name, changed.pop("rules"))
+            defer_rules(state, course, ids, name, changed.pop("rules"), old)
         if changed:
-            plan.add("update", f"group {name}", changed,
-                     lambda o=old, c=changed: o.edit(**c))
+            plan.update(f"group {name}", changed, old,
+                        lambda o=old, c=changed: o.edit(**c),
+                        target={"type": "assignment_group", "id": old.id})
     for name in sorted(set(existing) - {g["name"] for g in config.get("assignment_groups", [])}):
         plan.add("extra", f"group {name}")
 
@@ -473,7 +512,15 @@ def plan_assignments(plan, course, config, state):
                 if "group" in changed:
                     body["assignment_group_id"] = group_ids[changed["group"]]
                 old.edit(assignment=to_api(body))
-            plan.add("update", f"assignment {name}", changed, edit)
+            # The old group is the Canvas ID; the plan names the desired group.
+            previous = {"group": old.assignment_group_id} if "group" in changed else {}
+            if "grading_type" in changed:
+                # Canvas can reset both fields when the grading type changes,
+                # even if they were absent from the write itself.
+                previous.update({field: getattr(old, field, None)
+                                 for field in ("points_possible", "submission_types")})
+            plan.update(f"assignment {name}", changed, old, edit, previous=previous,
+                        target={"type": "assignment", "id": old.id})
         plan_existing_overrides(plan, course, old, item.get("section_dates", []),
                                 config.get("sections", []))
 
@@ -538,8 +585,10 @@ def plan_existing_overrides(plan, course, assignment, section_dates, sections):
         # Canvas clears any time an override update leaves out, so send back the rest.
         body = {f: getattr(old, f, None) for f in TIME_FIELDS}
         body.update(override_body(times))
-        plan.add("update", label, changed,
-                 lambda o=old, b=body: o.edit(assignment_override=b))
+        plan.update(label, changed, old,
+                    lambda o=old, b=body: o.edit(assignment_override=b),
+                    target={"type": "section_override", "id": getattr(old, "id", None),
+                            "assignment_id": assignment.id, "section_id": entry["section_id"]})
 
 
 def read_section(course, section_id):
@@ -592,8 +641,9 @@ def plan_modules(plan, course, config, state):
             plan.add("create", f"module {name}", {"position": position}, create)
         else:
             if getattr(old, "position", position) != position:
-                plan.add("update", f"module {name}", {"position": position},
-                         lambda o=old, p=position: o.edit(module={"position": p}))
+                plan.update(f"module {name}", {"position": position}, old,
+                            lambda o=old, p=position: o.edit(module={"position": p}),
+                            target={"type": "module", "id": old.id})
         have = {it.title: it for it in items_by_module.get(name, [])}
         for index, item in enumerate(module.get("items", []), start=1):
             plan_item(plan, name, holder, have.get(item["title"]), item, index,
@@ -616,6 +666,10 @@ def plan_item(plan, module_name, holder, old, item, position, urls_elsewhere, st
         if item.get("published") and not getattr(old, "published", False):
             changed["published"] = True
         if changed:
+            plan.remember(changed, old, target={
+                "type": "module_item", "id": getattr(old, "id", None),
+                "module_id": getattr(holder["module"], "id", None),
+            })
             plan.add("update", label, changed, lambda o=old, c=changed: o.edit(module_item=c))
         return
     if kind == "ExternalUrl" and item["url"] in urls_elsewhere \
@@ -651,9 +705,31 @@ def plan_course(course, config):
     plan_groups(plan, course, config, state)
     plan_assignments(plan, course, config, state)
     plan_modules(plan, course, config, state)
-    for label, fields, action in state.get("late_steps", []):
-        plan.add("late", label, fields, action)
+    for label, fields, action, previous, target in state.get("late_steps", []):
+        plan.add("late", label, fields, action, previous=previous, target=target)
     return plan
+
+
+def backup_value(value):
+    if isinstance(value, dt.datetime):
+        return value.isoformat()
+    raise TypeError(f"Cannot save previous value of type {type(value).__name__}")
+
+
+def save_backup(plans):
+    """Save the earlier values before any course is updated, in a private file."""
+    backup = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8",
+                                         prefix="canvas-setup-before-", suffix=".json",
+                                         delete=False)
+    try:
+        with backup:
+            json.dump([{"course_id": course_id, "steps": plan.backup()}
+                       for course_id, _, plan in plans], backup, indent=2, default=backup_value)
+            backup.write("\n")
+    except BaseException:
+        Path(backup.name).unlink(missing_ok=True)
+        raise
+    return backup.name
 
 
 def main(argv=None):
@@ -680,16 +756,28 @@ def main(argv=None):
         return
 
     canvas = connect(config["url"], args.keychain_service, write=args.apply)
+    plans = []
     for course_id, course_config in courses:
         # syllabus_body is course content, not student data; Canvas omits it unless asked.
         course = canvas.get_course(course_id, include=["syllabus_body"])
         print(f"\nCourse: {course.name} ({course.id})")
         plan = plan_course(course, course_config)
         plan.report()
-        if args.apply:
+        plans.append((course_id, course_config, plan))
+    if args.apply:
+        print(f"\nSaved previous values: {save_backup(plans)}", flush=True)
+        for course_id, course_config, plan in plans:
+            print(f"\nApplying course {course_id}:")
             plan.apply()
-            print("  Applied.")
-    if not args.apply:
+            # Re-read the course, not the old objects captured by the plan.
+            course = canvas.get_course(course_id, include=["syllabus_body"])
+            remaining = plan_course(course, course_config)
+            if any(kind != "extra" for kind, *_ in remaining.steps):
+                print("  Remaining plan:")
+                remaining.report()
+                sys.exit(f"Course {course_id}: apply did not converge")
+            print("  Applied and verified.")
+    else:
         print("\nDry run: nothing was written. Re-run with --apply to write.")
 
 

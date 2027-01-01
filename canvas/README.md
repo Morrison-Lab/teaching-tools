@@ -41,6 +41,26 @@ Ezra ruled it out on 2026-10-22: "Never use Chrome or Claude in Chrome".
 The scripts in this folder use the first way.
 Those the [main README](../README.md#scripts) lists read the token from the macOS keychain or the Linux keyring, as it [describes](../README.md#the-canvas-token).
 
+## Reviewing and applying course setup
+
+Run `setup_course.py` without `--apply` first. Updates show the old and new
+values of each explicitly changed field. After the instructor approves that
+plan, `--apply` prints the path to a JSON file with the previous values for
+all selected courses, before writing to Canvas. Keep that file private (and
+move it from the system temporary directory if you need to retain it).
+Entries identify the course and planned operation, with Canvas IDs (or a page
+URL) for updates; a null `old` means the object did not exist before the run.
+An assignment's previous group is its Canvas group ID. A grading-type change
+also saves the previous points and submission types, which Canvas may reset
+implicitly. The file is a record of planned changes, not a complete rollback:
+creating an object or publishing a page may have other effects.
+
+After applying each course, the script reads it again and builds a fresh plan.
+It reports success only when that plan is empty except for `extra` items.
+If Canvas changed other settings or did not accept a change, the remaining
+plan is printed and the command exits with an error. Review it rather than
+automatically applying it again.
+
 ## canvas-cli (jjuanrivvera/canvas-cli)
 
 Go CLI, MIT, about 80% of the documented API across 93 command groups, plus an `api` passthrough, an MCP server mode (`canvas mcp claude enable`), and a bundled agent skill.

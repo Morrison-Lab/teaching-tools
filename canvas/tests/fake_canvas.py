@@ -50,6 +50,20 @@ class FakeCanvas:
     def answer(self, method, path, params):
         parent, _, last = path.rpartition("/")
         fields = {re.sub(r".*\[(\w+)\]$", r"\1", k): v for k, v in params}
+        # Canvas returns typed booleans and nested drop rules in its JSON,
+        # rather than echoing their form-encoded representations.
+        for field in ("new_tab", "published", "front_page", "apply_assignment_group_weights"):
+            if fields.get(field) in ("true", "false"):
+                fields[field] = fields[field] == "true"
+        rules = {}
+        for key, value in params:
+            match = re.fullmatch(r"rules\[(\w+)\]", key)
+            if match:
+                field = match.group(1)
+                rules[field] = int(value)
+                fields.pop(field, None)
+        if rules:
+            fields["rules"] = rules
         if last == "override":
             _, section, _, assignment, _ = path.split("/")
             found = [o for o in self.store.get(f"courses/1/assignments/{assignment}/overrides", [])
